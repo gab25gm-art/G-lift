@@ -1,0 +1,8 @@
+# Build et outils Android
+android/build/
+sdk/
+*.apk
+*.dex
+# Ne jamais publier la clé de signature
+*.jks
+*.keystore
