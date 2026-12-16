@@ -1,6 +1,6 @@
 # G-Lift
 
-Carnet de musculation perso : séances en mode focus, charges reprises de la dernière fois, récap de fin de séance, progression (1RM estimé, records), nutrition avec estimation des macros par photo, suivi corporel (analyse, FFMI), conseils et bilan de la semaine.
+Carnet de musculation perso : séances en mode focus, charges reprises de la dernière fois, récap de fin de séance, progression (1RM estimé, records), nutrition avec estimation des macros par photo, compteur d'eau, suivi corporel (analyse, FFMI), conseils et bilan de la semaine.
 
 ## Structure
 
@@ -13,7 +13,7 @@ Carnet de musculation perso : séances en mode focus, charges reprises de la der
 
 L'app web tourne comme **artifact Claude** (claude.ai). Elle utilise les capacités fournies par Claude via `claude.use(...)` :
 
-- `db` : stockage des séances, repas, mesures et réglages
+- `db` : stockage des séances, repas, eau bue, mesures et réglages
 - `sample` : appels à Claude (estimation des macros, lecture de captures, pictogrammes, analyses)
 - `assets` : images des exercices
 - `ui`, `user`

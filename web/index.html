@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carnet de salle</title>
-<meta name="claude:search" content="Application mobile de suivi de musculation : on lance une séance depuis son programme, on coche chaque série avec la charge et les répétitions, un minuteur de repos se lance et une charge est suggérée pour la prochaine fois. Elle suit aussi les records, le 1RM estimé, les repas avec estimation des macros par Claude à partir d'un texte ou d'une photo, et les mesures corporelles en courbes. Genre carnet d'entraînement, comme Strong ou Hevy.">
+<meta name="claude:search" content="Application mobile de suivi de musculation : on lance une séance depuis son programme, on coche chaque série avec la charge et les répétitions, un minuteur de repos se lance et une charge est suggérée pour la prochaine fois. Elle suit aussi les records, le 1RM estimé, les repas avec estimation des macros par Claude à partir d'un texte ou d'une photo, l'eau bue dans la journée verre par verre, et les mesures corporelles en courbes. Genre carnet d'entraînement, comme Strong ou Hevy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -145,7 +145,7 @@ const DEF={rest:90,goals:{kcal:null,p:null},program:[
  {id:'legs',name:'Jambes · abdos',ex:[]},
  {id:'rappel',name:'Rappel',rappel:true,ex:[]}]};
 const BODY=[['weight','Poids','kg'],['muscle','Muscle squelettique','kg'],['fatKg','Masse grasse','kg'],['fatPct','Graisse','%'],['water','Eau corporelle','kg'],['bmr','Métabolisme de base','kcal']];
-const S={sessions:[],meals:[],body:[],settings:null,tab:'accueil',db:null,activeId:null,editProg:null,nutDate:'',exSel:null,draft:null,mealText:'',photo:null,photoUrl:'',est:false,open:null,ask:null,bm:'weight',pending:false,loaded:{}};
+const S={sessions:[],meals:[],body:[],water:[],settings:null,tab:'accueil',db:null,activeId:null,editProg:null,nutDate:'',exSel:null,draft:null,mealText:'',photo:null,photoUrl:'',est:false,open:null,ask:null,bm:'weight',pending:false,loaded:{}};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -186,6 +186,15 @@ function exStats(name){return done().map(s=>{const x=s.ex.find(e=>e.name===name)
  return best?{date:s.date,id:s.id,top,best,vol,bs}:null}).filter(Boolean)}
 function allNames(){const n=new Set();cfg().program.forEach(d=>d.ex.forEach(e=>n.add(e.name)));S.sessions.forEach(s=>s.ex.forEach(e=>n.add(e.name)));return[...n].sort((a,b)=>a.localeCompare(b,'fr'))}
 function weekCount(){const d=new Date();const wd=(d.getDay()+6)%7;const mon=addDays(today(),-wd);return done().filter(s=>s.date>=mon).length}
+function waterOf(date){const w=S.water.find(x=>x.date===date);return w?num(w.ml)||0:0}
+const waterGoal=()=>num((cfg().goals||{}).water)||3000;
+const litres=ml=>String(Math.round(ml/50)/20).replace('.',',');
+function addWater(date,d){const ml=Math.max(0,Math.min(20000,waterOf(date)+d));const o={id:date,date,ml};const k=S.water.findIndex(x=>x.date===date);if(k>=0)S.water[k]=o;else S.water.push(o);save('water',date,o);render()}
+function waterCard(date,full){const ml=waterOf(date),g=waterGoal(),n=Math.round(ml/250),gn=Math.round(g/250);
+ const cups=full?'<div style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;font-size:20px;line-height:1">'+[...Array(Math.max(n,gn))].map((_,k)=>'<span style="opacity:'+(k<n?1:.25)+'">💧</span>').join('')+'</div>':'';
+ return '<div class="card"><div class="mrow"><span><b>Eau</b>'+(ml>=g?' <span class="pr" style="margin:0">objectif atteint</span>':'')+'</span><span class="num" style="font-size:20px">'+litres(ml)+' / '+litres(g)+' L</span><div class="meter" style="grid-column:1/-1"><i style="width:'+Math.min(100,ml/g*100)+'%;background:#4aa3ff"></i></div></div>'+cups+
+ '<div class="row" style="margin-top:8px"><button class="pri sm" data-act="wadd" data-i="250">+ 1 verre (250 ml)</button><button class="sm" data-act="wadd" data-i="500">+ 500 ml</button><span class="sp"></span><button class="ghost sm" data-act="wadd" data-i="-250"'+(ml?'':' disabled')+' aria-label="Retirer un verre">− 1</button></div>'+
+ (full?(S.ask==='wgoal'?'<div class="row" style="margin-top:8px"><label class="f" style="flex:1">Objectif eau (litres / jour)<input id="wg" inputmode="decimal" value="'+esc(litres(g))+'"></label><button class="sm" data-act="wgoal">OK</button></div>':'<button class="ghost sm" data-act="askwgoal" style="margin-top:6px">Modifier l\'objectif</button>'):'')+'</div>'}
 function dayTot(date){const t={kcal:0,p:0,c:0,f:0};S.meals.filter(m=>m.date===date).forEach(m=>{t.kcal+=m.kcal||0;t.p+=m.p||0;t.c+=m.c||0;t.f+=m.f||0});return t}
 
 /* ---------- rendu ---------- */
@@ -306,7 +315,7 @@ function vAccueil(){if(S.recap)return vRecap();const a=active(),d=done(),c=cfg()
   '<div style="margin-top:6px">'+L.ex.slice(0,5).map(e=>{const top=e.sets.reduce((m,x)=>(num(x.w)||0)>(num(m.w)||0)?x:m,e.sets[0]);return '<div class="ls"><span style="display:flex;gap:8px;align-items:center">'+thumbS(e.name)+esc(e.name)+(recs.includes(e.name)?' <span class="pr">record</span>':'')+'</span><span class="num" style="font-size:18px;white-space:nowrap">'+fk(num(top.w))+' kg × '+esc(top.r)+' reps</span></div>'}).join('')+
   (L.ex.length>5?'<div class="mut">+ '+(L.ex.length-5)+' autres exercices</div>':'')+'</div><button class="lk2" data-act="goto" data-t="progres">Mes progrès</button>')}
  const tn=tips().length;const tp=vTips().replace('<div class="sech"><h3>Conseils</h3></div><div class="card">','').replace(/<\/div>$/,'');
- return hero+weekRecap()+tiles+det('tips','Conseils',tn?tn+' à lire':'rien à signaler',tp)+nutCard+last}
+ return hero+weekRecap()+tiles+waterCard(today(),false)+det('tips','Conseils',tn?tn+' à lire':'rien à signaler',tp)+nutCard+last}
 function vSeance(){const a=active();if(a)return vActive(a);const c=cfg();
  if(S.editProg!=null)return vEdit(c.program[S.editProg],S.editProg);
  const d=done(),ni=nextIdx(),nx=ni>=0?resolveDay(ni):null;
@@ -424,7 +433,7 @@ function vNutrition(){const c=cfg(),g=c.goals||{},t=dayTot(S.nutDate),m=S.meals.
  const d=S.draft;
  return '<div class="card"><div class="row"><button class="sm" data-act="nprev" aria-label="Jour précédent">‹</button><h2 style="flex:1;text-align:center;margin:0">'+(S.nutDate===today()?'Aujourd\'hui':esc(fdate(S.nutDate)))+'</h2><button class="sm" data-act="nnext" aria-label="Jour suivant">›</button></div>'+
  bar('Calories',t.kcal,g.kcal,'kcal')+bar('Protéines',t.p,g.p,'g')+bar('Glucides',t.c,g.c,'g')+bar('Lipides',t.f,g.f,'g')+'<div class="mut">'+(av('kcal')!=null?'Moyenne 7 jours : '+av('kcal')+' kcal, '+av('p')+' g prot.':'')+'</div>'+
- (!g.kcal||!g.p||S.ask==='goals'?'<div class="grid2" style="margin-top:10px"><label class="f">Objectif kcal / jour<input id="gk" inputmode="numeric" value="'+esc(g.kcal||'')+'"></label><label class="f">Objectif protéines (g)<input id="gp" inputmode="numeric" value="'+esc(g.p||'')+'"></label><label class="f">Objectif glucides (g)<input id="gc" inputmode="numeric" value="'+esc(g.c||'')+'"></label><label class="f">Objectif lipides (g)<input id="gf" inputmode="numeric" value="'+esc(g.f||'')+'"></label></div><button class="sm" data-act="goals" style="margin-top:8px">Enregistrer les objectifs</button>':'<button class="ghost sm" data-act="askgoals">Modifier les objectifs</button>')+'</div>'+
+ (!g.kcal||!g.p||S.ask==='goals'?'<div class="grid2" style="margin-top:10px"><label class="f">Objectif kcal / jour<input id="gk" inputmode="numeric" value="'+esc(g.kcal||'')+'"></label><label class="f">Objectif protéines (g)<input id="gp" inputmode="numeric" value="'+esc(g.p||'')+'"></label><label class="f">Objectif glucides (g)<input id="gc" inputmode="numeric" value="'+esc(g.c||'')+'"></label><label class="f">Objectif lipides (g)<input id="gf" inputmode="numeric" value="'+esc(g.f||'')+'"></label></div><button class="sm" data-act="goals" style="margin-top:8px">Enregistrer les objectifs</button>':'<button class="ghost sm" data-act="askgoals">Modifier les objectifs</button>')+'</div>'+waterCard(S.nutDate,true)+
  (d?vDraft(d):'<div class="card"><h3>Ajouter un repas</h3>'+favChips()+'<textarea id="mtext" placeholder="Ex : grosse assiette riz basmati, 200 g de poulet, brocolis, filet d\'huile d\'olive">'+esc(S.mealText)+'</textarea>'+
   '<div class="row" style="margin-top:8px"><label class="btn" style="display:inline-flex;align-items:center">📷 Photo<input type="file" accept="image/*" id="mphoto" hidden></label>'+(S.photoUrl?'<img src="'+esc(S.photoUrl)+'" alt="Photo du plat" style="height:44px;width:44px;object-fit:cover;border-radius:8px"><button class="ghost sm" data-act="nophoto">Retirer</button>':'')+'<span class="sp"></span><button class="pri" data-act="estimate"'+(S.est?' disabled':'')+'>'+(S.est?'Estimation…':'Estimer les macros')+'</button></div>'+
   '<button class="ghost sm" data-act="manual">Saisir les macros à la main</button></div>')+
@@ -572,7 +581,8 @@ document.addEventListener('click',ev=>{const fg=ev.target.closest('.fig');if(fg)
  hopen:()=>{S.open=S.open===id?null:id;S.ask=null;render()},askh:()=>{S.ask='h'+id;render()},
  hdel:()=>{S.sessions=S.sessions.filter(s=>s.id!==id);save('sessions',id,DEL);S.ask=null;render()},
  nprev:()=>{S.nutDate=addDays(S.nutDate,-1);render()},nnext:()=>{S.nutDate=addDays(S.nutDate,1);render()},
- askgoals:()=>{S.ask='goals';render()},goals:()=>{c.goals={kcal:num($('gk').value),p:num($('gp').value),c:num($('gc').value),f:num($('gf').value)};saveCfg(c);S.ask=null;render()},
+ wadd:()=>addWater(S.tab==='nutrition'?S.nutDate:today(),i),askwgoal:()=>{S.ask='wgoal';render()},wgoal:()=>{const v=num($('wg').value);if(v&&v>0){c.goals=Object.assign({},c.goals,{water:Math.round(v<30?v*1000:v)});saveCfg(c)}S.ask=null;render()},
+ askgoals:()=>{S.ask='goals';render()},goals:()=>{c.goals={kcal:num($('gk').value),p:num($('gp').value),c:num($('gc').value),f:num($('gf').value),water:(c.goals||{}).water||null};saveCfg(c);S.ask=null;render()},
  estimate:()=>estimate(),nophoto:()=>{S.photo=null;S.photoUrl='';render()},
  manual:()=>{S.draft={label:S.mealText.trim().slice(0,40)||'Repas',items:[{name:S.mealText.trim(),kcal:'',p:'',c:'',f:''}],note:'',src:'manuel'};render()},
  ddel:()=>{S.draft.items.splice(i,1);render()},dadd:()=>{S.draft.items.push({name:'',kcal:'',p:'',c:'',f:''});render()},dcancel:()=>{S.draft=null;render()},
@@ -628,7 +638,7 @@ render();
 (async()=>{let db=null;try{db=await claude.use('db')}catch(e){}
  if(!db){setSync('off');$('main').insertAdjacentHTML('afterbegin','<div class="card mut">La sauvegarde n\'est pas disponible ici : ouvre l\'app depuis Claude en étant connecté. Tu peux l\'utiliser, mais rien ne sera gardé.</div>');return}
  S.db=db;const slow=setTimeout(()=>{if(!S.loaded.sessions)$('sync').textContent='Connexion lente…'},10000);
- ['sessions','meals','body'].forEach(k=>db.collection(k).onSnapshot(sn=>{clearTimeout(slow);setSync('ok');onData(k,sn.docs.map(d=>clone(d.data())))},e=>setSync('err',e)));
+ ['sessions','meals','body','water'].forEach(k=>db.collection(k).onSnapshot(sn=>{clearTimeout(slow);setSync('ok');onData(k,sn.docs.map(d=>clone(d.data())))},e=>setSync('err',e)));
  db.doc('settings/main').onSnapshot(sn=>{if(sn.exists)S.settings=clone(sn.data());render(true)},e=>setSync('err',e))})();
 }
 </script>
