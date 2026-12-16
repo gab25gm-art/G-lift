@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     static final int PICK = 42;
     static final String FULL = "(function(){if(location.pathname.indexOf('/artifact/')<0||window.__carnetFull)return;window.__carnetFull=1;var css=';position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;margin:0!important;z-index:2147483647!important';function fix(){var b=null,ba=0;[].forEach.call(document.querySelectorAll('iframe'),function(f){var r=f.getBoundingClientRect(),a=r.width*r.height;if(a>ba){ba=a;b=f}});if(b&&ba>40000&&b.getAttribute('data-carnet')!=='1'){b.setAttribute('data-carnet','1');b.style.cssText+=css}}fix();new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});setInterval(fix,2000)})();";
     WebView web;
+    static volatile boolean visible = false;
     FrameLayout splash;
     boolean animDone = false, pageDone = false, hidden = false;
     Handler h = new Handler(Looper.getMainLooper());
@@ -53,6 +54,12 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
+        web.addJavascriptInterface(new Bridge(this), "GLiftNative");
+        Notif.channels(this);
+        Notif.scheduleMeal(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        }
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
@@ -183,5 +190,6 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
-    @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
+    @Override protected void onPause() { super.onPause(); visible = false; CookieManager.getInstance().flush(); }
+    @Override protected void onResume() { super.onResume(); visible = true; }
 }
