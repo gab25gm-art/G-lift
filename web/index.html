@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carnet de salle</title>
-<meta name="claude:search" content="Application mobile de suivi de musculation : on lance une séance depuis son programme, on coche chaque série avec la charge et les répétitions, un minuteur de repos se lance et une charge est suggérée pour la prochaine fois. Elle suit aussi les records, le 1RM estimé, les repas avec estimation des macros par Claude à partir d'un texte ou d'une photo, l'eau bue dans la journée verre par verre, et les mesures corporelles en courbes. Genre carnet d'entraînement, comme Strong ou Hevy.">
+<meta name="claude:search" content="Application mobile de suivi de musculation : on lance une séance depuis son programme, on coche chaque série avec la charge et les répétitions, un minuteur de repos se lance et une charge est suggérée pour la prochaine fois. Elle suit aussi les records, le 1RM estimé, les repas avec estimation des macros par Claude à partir d'un texte ou d'une photo, l'eau bue dans la journée verre par verre, des séances de Pilates Reformer avec les ressorts et les répétitions de chaque exercice, et les mesures corporelles en courbes. Genre carnet d'entraînement, comme Strong ou Hevy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -105,6 +105,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .list>div{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.list>div:first-child{border-top:0}
 .kv{font:600 22px Rubik}
 @media(max-width:400px){.it{grid-template-columns:minmax(0,1fr) repeat(4,48px) 26px}}
+.spr{display:flex;gap:6px;flex-wrap:wrap}.spr button{min-height:40px;display:inline-flex;align-items:center;gap:6px;font-size:17px;padding:0 12px}.spr i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.wrapc{flex-wrap:wrap;overflow:visible}
 </style>
 <div class="timer" id="timer"><div class="bar"><i id="tbar"></i></div><div class="wrap"><span>Repos</span><span class="big num" id="tval">1:30</span><span class="sp"></span><button data-act="t-" class="sm">−15 s</button><button data-act="t+" class="sm">+15 s</button><button data-act="tstop" class="sm">Passer</button></div></div>
 <div class="toast" id="toast"></div>
@@ -161,7 +163,9 @@ const e1=(w,r)=>r<=1?w:w*(1+r/30);
 const clone=o=>JSON.parse(JSON.stringify(o));
 S.nutDate=today();S.det={};S.help={};try{S.focus=localStorage.getItem('glift-focus')!=='0'}catch(e){S.focus=true}
 const cfg=()=>S.settings||DEF;
-const done=()=>S.sessions.filter(s=>s.status==='done').sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
+const isP=s=>s.kind==='pilates';
+const pdone=()=>S.sessions.filter(s=>s.status==='done'&&isP(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
+const done=()=>S.sessions.filter(s=>s.status==='done'&&!isP(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
 const active=()=>S.sessions.find(s=>s.id===S.activeId);
 let toastT;function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',2600)}
 function setSync(k,e){const el=$('sync');el.hidden=k==='ok';if(k==='ok'){el.textContent='Sauvegardé';el.style.color=''}else if(k==='ro'){el.textContent='Lecture seule';el.style.color='var(--acc)';if(!S.roWarned){S.roWarned=1;toast('Tu n\'as pas le droit d\'enregistrer : demande au propriétaire un accès Éditeur.')}}else if(k==='off'){el.textContent='Sauvegarde indisponible';el.style.color='var(--acc)'}else{el.textContent='Erreur de sauvegarde';el.style.color='var(--acc)';if(e)console.warn(e)}}
@@ -184,8 +188,8 @@ function suggest(name,target){const l=lastSets(name);if(!l)return null;let top=0
 function exStats(name){return done().map(s=>{const x=s.ex.find(e=>e.name===name);if(!x)return null;let top=0,best=0,vol=0,bs=null;
  x.sets.forEach(t=>{const w=num(t.w)||0,r=num(t.r)||0;if(!r)return;vol+=w*r;if(w>top)top=w;const e=e1(w,r);if(e>best){best=e;bs=t}});
  return best?{date:s.date,id:s.id,top,best,vol,bs}:null}).filter(Boolean)}
-function allNames(){const n=new Set();cfg().program.forEach(d=>d.ex.forEach(e=>n.add(e.name)));S.sessions.forEach(s=>s.ex.forEach(e=>n.add(e.name)));return[...n].sort((a,b)=>a.localeCompare(b,'fr'))}
-function weekCount(){const d=new Date();const wd=(d.getDay()+6)%7;const mon=addDays(today(),-wd);return done().filter(s=>s.date>=mon).length}
+function allNames(){const n=new Set();cfg().program.forEach(d=>d.ex.forEach(e=>n.add(e.name)));S.sessions.forEach(s=>{if(!isP(s))s.ex.forEach(e=>n.add(e.name))});return[...n].sort((a,b)=>a.localeCompare(b,'fr'))}
+function weekCount(){const d=new Date();const wd=(d.getDay()+6)%7;const mon=addDays(today(),-wd);return done().filter(s=>s.date>=mon).length+pdone().filter(s=>s.date>=mon).length}
 function waterOf(date){const w=S.water.find(x=>x.date===date);return w?num(w.ml)||0:0}
 const waterGoal=()=>num((cfg().goals||{}).water)||3000;
 const litres=ml=>String(Math.round(ml/50)/20).replace('.',',');
@@ -224,7 +228,7 @@ const rel=dt=>{const n=Math.round((pd(today())-pd(dt))/864e5);return n<=0?'aujou
 const tons=v=>v>=1000?String(Math.round(v/100)/10).replace('.',',')+' t':Math.round(v)+' kg';
 const svol=x=>x.ex.reduce((k,e)=>k+e.sets.reduce((m,t)=>m+(num(t.w)||0)*(num(t.r)||0),0),0);
 const nsets=x=>x.ex.reduce((k,e)=>k+e.sets.length,0);
-function vRecap(){const s=S.sessions.find(x=>x.id===S.recap);if(!s){S.recap=null;return vAccueil()}const key=s.baseId||s.dayId;
+function vRecap(){const s=S.sessions.find(x=>x.id===S.recap);if(!s){S.recap=null;return vAccueil()}if(isP(s))return vPRecap(s);const key=s.baseId||s.dayId;
  const d=done();const prev=[...d].reverse().find(x=>x.id!==s.id&&(x.baseId||x.dayId)===key&&(x.date<s.date||(x.date===s.date&&(x.end||0)<(s.end||0))));
  let up=0,dn=0,eq=0,nw=0,rec=0;
  const rows=s.ex.map(e=>{const st=exStats(e.name);const k=st.findIndex(x=>x.id===s.id);const cur=st[k],pv=k>0?st[k-1]:null;const u=e.side?' kg/côté':' kg';
@@ -239,6 +243,39 @@ function vRecap(){const s=S.sessions.find(x=>x.id===S.recap);if(!s){S.recap=null
  '<div class="card"><div class="tl">Volume</div><div class="val">'+(v0?pct((v1/v0-1)*100):'–')+'</div><div class="tl">'+(prev?'vs '+esc(short(prev.day))+' du '+esc(fdate(prev.date,{day:'numeric',month:'short'})):'pas de séance du même type avant')+'</div></div>'+
  '<div class="card"><div class="tl">Records</div><div class="val">'+rec+'</div><div class="tl">battu'+(rec>1?'s':'')+' aujourd\'hui</div></div></div>'+
  '<div class="sech"><h3>Exercice par exercice</h3></div><div class="card">'+rows+'</div>'+
+ '<button class="pri" data-act="closerecap" style="width:100%;margin-top:14px">Retour à l\'accueil</button>'}
+/* ---------- pilates reformer ---------- */
+const PEX=['Footwork','Hundred','Short spine','Long stretch','Down stretch','Up stretch','Elephant','Knee stretches','Rowing','Feet in straps','Frog','Leg circles','Bridging','Stomach massage','Running','Side splits','Mermaid','Teaser','Arm series','Chest expansion','Long box · pulling straps','Short box · round back'];
+const SPR=[['r','rouge','#e0322b'],['b','bleu','#2f7de1'],['j','jaune','#f2c230'],['v','vert','#2fa84f']];
+const sprTxt=sp=>{sp=sp||{};const p=SPR.filter(([k])=>sp[k]>0).map(([k,n])=>sp[k]+' '+n+(sp[k]>1?'s':''));return p.length?p.join(' + '):''};
+const pLine=e=>{const p=[];const t=sprTxt(e.sp);if(t)p.push(t);if(num(e.reps))p.push(num(e.reps)+' reps');if(num(e.min))p.push(fk(num(e.min))+' min');return p.join(' · ')};
+function lastP(name,skip){const d=pdone();for(let i=d.length-1;i>=0;i--){if(d[i].id===skip)continue;const x=d[i].ex.find(e=>e.name===name);if(x)return{e:x,date:d[i].date}}return null}
+const mkP=name=>{const l=lastP(name);return{name,sp:l?clone(l.e.sp||{}):{},reps:l&&l.e.reps!=null?String(l.e.reps):'',min:l&&l.e.min!=null?String(l.e.min).replace('.',','):'',done:false}};
+function startPilates(){const a=active();if(a)return toast('Termine ou abandonne d\'abord la séance en cours.');const L=pdone().slice(-1)[0];
+ const s={id:uid(),date:today(),day:'Pilates Reformer',dayId:'pilates',kind:'pilates',baseId:null,status:'active',start:Date.now(),ex:L?L.ex.map(e=>mkP(e.name)):[]};
+ S.sessions.push(s);S.activeId=s.id;S.tab='seance';save('sessions',s.id,s);render();scrollTo(0,0)}
+function pCard(a,e,i){const l=lastP(e.name,a.id);const sp=e.sp||{};
+ return '<div class="card ex"><div class="exh"><h3>'+esc(e.name)+'</h3><button class="chk'+(e.done?' on':'')+'" data-act="pchk" data-i="'+i+'" aria-label="Exercice fait">✓</button><button class="x" data-act="pxdel" data-i="'+i+'" aria-label="Retirer l\'exercice">×</button></div>'+
+ (l&&pLine(l.e)?'<div class="hint">Dernière fois ('+esc(fdate(l.date,{day:'numeric',month:'short'}))+') : '+esc(pLine(l.e))+'</div>':'')+
+ '<div class="mut" style="font-size:13px;margin:6px 0 4px">Ressorts'+(sprTxt(sp)?' : <b style="color:var(--ink)">'+esc(sprTxt(sp))+'</b>':' : touche une couleur pour ajouter un ressort')+'</div>'+
+ '<div class="spr">'+SPR.map(([k,n,c])=>'<button data-act="pspr" data-i="'+i+'" data-k="'+k+'" aria-label="Ajouter un ressort '+n+'"><i style="background:'+c+'"></i>'+(sp[k]||0)+'</button>').join('')+'<button class="ghost" data-act="psp0" data-i="'+i+'" aria-label="Remettre les ressorts à zéro">↺</button></div>'+
+ '<div class="grid2" style="margin-top:8px"><label class="f">Reps<input inputmode="numeric" data-px="'+i+'" data-pk="reps" value="'+esc(e.reps)+'"></label><label class="f">Durée (min)<input inputmode="decimal" data-px="'+i+'" data-pk="min" value="'+esc(e.min)+'"></label></div></div>'}
+function pAddCard(a){const have=new Set(a.ex.map(e=>e.name));const seen=[...new Set(pdone().flatMap(s=>s.ex.map(e=>e.name)))];const list=[...new Set(seen.concat(PEX))].filter(n=>!have.has(n));
+ return '<div class="card"><h3>Ajouter un exercice</h3><div class="chips wrapc" style="margin:8px 0">'+list.map(n=>'<button data-act="pxadd" data-n="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div>'+
+ '<div class="row"><input id="pxnew" placeholder="Ou tape le nom" style="flex:1"><button data-act="pxnew">Ajouter</button></div></div>'}
+function vPilates(a){const el=Math.floor((Date.now()-a.start)/60000),n=a.ex.length,dn=a.ex.filter(e=>e.done).length;
+ return '<div class="card sesshead"><h2>Pilates Reformer</h2><div class="mut"><span id="elapsed">'+el+' min</span> · '+dn+' / '+n+' exercice'+(n>1?'s':'')+'</div><div class="prog"><i style="width:'+(n?dn/n*100:0)+'%"></i></div></div>'+
+ (n?'':'<div class="card mut">Ajoute les exercices au fur et à mesure du cours, puis coche ✓ quand c\'est fait.</div>')+
+ a.ex.map((e,i)=>pCard(a,e,i)).join('')+pAddCard(a)+feelCard(a)+watchBlock(a)+
+ '<div class="card"><label class="f">Date de la séance<input type="date" id="sdate" value="'+esc(a.date)+'"></label></div>'+endRow().replace('data-act="finish"','data-act="pfinish"')}
+function pFinish(){const a=active();if(!a)return;a.ex=a.ex.filter(e=>e.done||num(e.reps)||num(e.min)||sprTxt(e.sp));
+ a.ex.forEach(e=>{e.reps=num(e.reps);e.min=num(e.min)});
+ if(!a.ex.length&&!(a.watch&&a.watch.min)){S.ask=null;return toast('Coche au moins un exercice ou abandonne la séance.')}
+ a.status='done';a.end=Date.now();clearTimeout(sT);save('sessions',a.id,a);S.activeId=null;S.recap=a.id;S.tab='accueil';render();scrollTo(0,0)}
+function vPRecap(s){const dur=s.watch&&s.watch.min?Math.round(s.watch.min):s.end&&s.start?Math.round((s.end-s.start)/60000):null;const wk=pdone().filter(x=>ago(x.date)<=27).length;
+ return '<div class="hero"><div class="lab">Séance terminée</div><h2>Pilates Reformer</h2>'+(feelLine(s)?'<div class="sub">'+esc(feelLine(s))+'</div>':'')+'<div class="sub">'+s.ex.length+(s.ex.length>1?' exercices':' exercice')+(dur?' · '+dur+' min':'')+(watchLine(s)?' · '+esc(watchLine(s).split(' · ')[0]):'')+'</div></div>'+
+ '<div class="card"><div class="mut">'+wk+' séance'+(wk>1?'s':'')+' de Pilates sur les 4 dernières semaines. Elles comptent dans tes séances de la semaine, pas dans ta force de muscu.</div></div>'+
+ (s.ex.length?'<div class="sech"><h3>Exercices</h3></div><div class="card">'+s.ex.map(e=>{const l=lastP(e.name,s.id);const lt=l?pLine(l.e):'';return '<div class="ls" style="display:block"><b>'+esc(e.name)+'</b><div class="mut">'+(esc(pLine(e))||'fait')+(lt&&lt!==pLine(e)?'<br>Avant : '+esc(lt):'')+'</div></div>'}).join('')+'</div>':'')+
  '<button class="pri" data-act="closerecap" style="width:100%;margin-top:14px">Retour à l\'accueil</button>'}
 const ago=dt=>Math.round((pd(today())-pd(dt))/864e5);
 function tips(){const t=[],d=done(),c=cfg(),g=c.goals||{};
@@ -264,7 +301,7 @@ function coachData(){const d=done().filter(x=>ago(x.date)<=14);const c=cfg(),g=c
  const ses=d.map(x=>x.date+' '+x.day+(watchLine(x)?' ('+watchLine(x)+')':'')+' : '+x.ex.map(e=>{const st=exStats(e.name).find(q=>q.id===x.id);return e.name+' '+(st?fk(num(st.bs.w))+(e.side?' kg/côté':' kg')+'×'+st.bs.r:'')+' ('+e.sets.length+' séries)'}).join(' ; ')).join('\n');
  const days=[...Array(7)].map((_,i)=>dayTot(addDays(today(),-i))).filter(x=>x.kcal>0);const av=k=>days.length?Math.round(days.reduce((a,x)=>a+x[k],0)/days.length):'?';
  const b=[...S.body].sort((x,y)=>x.date<y.date?-1:1).slice(-3).map(x=>x.date+' ('+srcOf(x)+') : '+BODY.filter(([k])=>num(x[k])!=null).map(([k,n,u])=>n+' '+fk(num(x[k]))+' '+u).join(', ')).join('\n');
- return 'Programme : '+c.program.map(p=>p.rappel?'Rappel (refait la séance la plus ancienne)':short(p.name)+' ['+p.ex.map(e=>e.name).join(', ')+']').join(' / ')+'\nSéances des 14 derniers jours :\n'+(ses||'aucune')+'\nNutrition, moyenne sur '+days.length+' jours notés : '+av('kcal')+' kcal, '+av('p')+' g protéines, '+av('c')+' g glucides, '+av('f')+' g lipides. Objectifs : '+(g.kcal||'?')+' kcal, '+(g.p||'?')+' g protéines.\nMesures récentes (les mesures Evolt et montre ne sont pas comparables entre elles) :\n'+(b||'aucune')}
+ const pl=pdone().filter(x=>ago(x.date)<=14);return 'Programme : '+c.program.map(p=>p.rappel?'Rappel (refait la séance la plus ancienne)':short(p.name)+' ['+p.ex.map(e=>e.name).join(', ')+']').join(' / ')+'\nSéances des 14 derniers jours :\n'+(ses||'aucune')+(pl.length?'\nPilates Reformer en plus : '+pl.length+' séance'+(pl.length>1?'s':'')+' ('+pl.map(x=>x.date).join(', ')+')':'')+'\nNutrition, moyenne sur '+days.length+' jours notés : '+av('kcal')+' kcal, '+av('p')+' g protéines, '+av('c')+' g glucides, '+av('f')+' g lipides. Objectifs : '+(g.kcal||'?')+' kcal, '+(g.p||'?')+' g protéines.\nMesures récentes (les mesures Evolt et montre ne sont pas comparables entre elles) :\n'+(b||'aucune')}
 async function coach(){S.coachBusy=true;S.coachTxt='';render();
  try{const sm=await claude.use('sample');if(!sm)throw{code:'not_granted'};
   const prompt='Tu es un coach de musculation expérimenté et direct. L\'utilisateur est un homme qui fait une prise de masse sèche, 4 séances par semaine. Les charges "par côté" sont des charges par bras. Voici ses données :\n\n'+coachData()+'\n\nDonne tes conseils les plus utiles à partir de ces chiffres (progression, volume, récupération, nutrition). Français simple, tutoiement. Réponds avec 3 points maximum, 12 mots maximum par point, sans phrase d\'introduction. Une ligne par point, au format exact "- ok: texte" (ce qui va bien), "- alerte: texte" (à surveiller) ou "- action: texte" (quoi faire). Pas de chiffres inutiles, pas de gras, pas de conseil médical.';
@@ -282,7 +319,7 @@ function vTips(){const t=tips();const col={w:'var(--acc)',u:'var(--ok)',i:'var(-
   lines.length?aiList(lines.join('\n')):'')+'</div></div>'}
 function weekRecap(){const td=pd(today()),wd=(td.getDay()+6)%7;if(wd!==6&&wd!==0)return '';
  const mon=wd===6?addDays(today(),-6):addDays(today(),-7),sun=addDays(mon,6),pmon=addDays(mon,-7),psun=addDays(mon,-1);
- const ses=done().filter(x=>x.date>=mon&&x.date<=sun),pses=done().filter(x=>x.date>=pmon&&x.date<=psun);
+ const npil=pdone().filter(x=>x.date>=mon&&x.date<=sun).length;const ses=done().filter(x=>x.date>=mon&&x.date<=sun),pses=done().filter(x=>x.date>=pmon&&x.date<=psun);
  const vol=ses.reduce((q,x)=>q+svol(x),0),pvol=pses.reduce((q,x)=>q+svol(x),0);
  let rec=0;ses.forEach(x=>x.ex.forEach(e=>{const st=exStats(e.name);const k=st.findIndex(q=>q.id===x.id);if(k>0&&st[k].best>Math.max(...st.slice(0,k).map(q=>q.best)))rec++}));
  const days=[...Array(7)].map((_,k)=>dayTot(addDays(mon,k))).filter(x=>x.kcal>0);const g=cfg().goals||{};
@@ -290,13 +327,13 @@ function weekRecap(){const td=pd(today()),wd=(td.getDay()+6)%7;if(wd!==6&&wd!==0
  const b=[...S.body].filter(x=>num(x.weight)!=null).sort((x,y)=>x.date<y.date?-1:1);const bw=b.filter(x=>x.date<=sun),L=bw[bw.length-1];const P=L?[...bw].reverse().find(x=>x!==L&&x.date<L.date&&x.date>=addDays(mon,-7)&&srcOf(x)===srcOf(L)):null;
  const cell=(v,l,sub)=>'<div><div class="v">'+v+'</div><div class="l">'+l+'</div>'+(sub?'<div class="l">'+sub+'</div>':'')+'</div>';
  return '<div class="card"><div class="row"><b style="flex:1;font-size:18px">Bilan de la semaine</b><span class="mut">'+esc(fdate(mon,{day:'numeric',month:'short'}))+' – '+esc(fdate(sun,{day:'numeric',month:'short'}))+'</span></div>'+
- '<div class="strip" style="padding:10px 0 2px">'+cell(ses.length+'/4','séances',rec?rec+' record'+(rec>1?'s':''):'')+cell(tons(vol),'volume',pvol?pct((vol/pvol-1)*100):'')+
+ '<div class="strip" style="padding:10px 0 2px">'+cell((ses.length+npil)+'/4','séances',[npil?'dont '+npil+' Pilates':'',rec?rec+' record'+(rec>1?'s':''):''].filter(Boolean).join(' · '))+cell(tons(vol),'volume',pvol?pct((vol/pvol-1)*100):'')+
  cell(ak!=null?ak.toLocaleString('fr-FR'):'–','kcal / jour',g.kcal&&ak!=null?(ak>=g.kcal*.95?'<span class="up">objectif ok</span>':'<span class="down">'+Math.round(ak-g.kcal)+'</span>'):'')+
  cell(ap!=null?ap+' g':'–','protéines / j',g.p&&ap!=null?(ap>=g.p*.95?'<span class="up">objectif ok</span>':'<span class="down">'+Math.round(ap-g.p)+' g</span>'):'')+'</div>'+
  (L?'<div class="mut" style="margin-top:8px;text-align:center">Poids '+fk(num(L.weight))+' kg'+(P?' ('+(num(L.weight)-num(P.weight)>=0?'+':'')+fk(num(L.weight)-num(P.weight))+' kg sur la semaine)':'')+'</div>':'')+'</div>'}
 function vAccueil(){if(S.recap)return vRecap();const a=active(),d=done(),c=cfg(),g=gStats(),wk=weekCount();let hero;
- if(a){const tot=a.ex.reduce((n,e)=>n+e.sets.length,0),dn=a.ex.reduce((n,e)=>n+e.sets.filter(t=>t.done).length,0);
-  hero='<div class="hero"><div class="lab">Séance en cours</div><h2>'+esc(a.day)+'</h2><div class="sub">'+dn+' / '+tot+' séries faites</div><button class="go" data-act="goto" data-t="seance">Reprendre</button></div>'}
+ if(a){const P=isP(a),tot=P?a.ex.length:a.ex.reduce((n,e)=>n+e.sets.length,0),dn=P?a.ex.filter(e=>e.done).length:a.ex.reduce((n,e)=>n+e.sets.filter(t=>t.done).length,0);
+  hero='<div class="hero"><div class="lab">Séance en cours</div><h2>'+esc(a.day)+'</h2><div class="sub">'+dn+' / '+tot+(P?' exercices faits':' séries faites')+'</div><button class="go" data-act="goto" data-t="seance">Reprendre</button></div>'}
  else{const ni=nextIdx(),nx=ni>=0?resolveDay(ni):null;
   if(nx&&!nx.src.ex.length)hero='<div class="hero"><div class="lab">Séance du jour</div><h2>'+esc(nx.day)+'</h2><div class="sub">Ajoute tes exercices pendant la séance.</div><button class="go" data-act="start" data-i="'+ni+'">Commencer</button><button class="lk" data-act="goto" data-t="seance">Choisir une autre séance</button></div>';
   else if(nx){const ns=nx.src.ex.reduce((n,e)=>n+plan(e.name,e.reps,e.sets).sets.length,0);const mn=Math.max(5,Math.round(ns*((num(c.rest)||90)+45)/60/5)*5);
@@ -324,6 +361,7 @@ function vSeance(){const a=active();if(a)return vActive(a);const c=cfg();
  return hero+'<h3 style="margin:18px 0 0">Ou choisis une autre séance</h3>'+
  c.program.map((p,i)=>{if(i===ni)return '';if(p.rappel)return vRappel(c,i,d);const last=lastOf(d,p);
   return '<div class="card day"><div style="flex:1"><h3>'+esc(p.name)+'</h3><div class="mut">'+(p.ex.length?p.ex.length+(p.ex.length>1?' exercices':' exercice'):'Aucun exercice pour l\'instant')+(last?' · faite le '+esc(fdate(last.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="start" data-i="'+i+'">Commencer</button></div>'}).join('')+
+ (()=>{const lp=pdone().slice(-1)[0];return '<div class="card day"><div style="flex:1"><h3>Pilates Reformer</h3><div class="mut">Hors rotation : ressorts, reps et durée par exercice'+(lp?' · fait le '+esc(fdate(lp.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="pstart">Commencer</button></div>'})()+
  '<details class="card"><summary>Réglages du programme</summary>'+c.program.map((p,i)=>p.rappel?'':'<div class="row" style="padding:6px 0"><span style="flex:1">'+esc(p.name)+'</span><button class="sm" data-act="edit" data-i="'+i+'">Modifier</button></div>').join('')+
  '<div class="row" style="margin-top:8px"><button class="sm" data-act="genmiss">Dessiner les images manquantes</button><button class="sm" data-act="addday">+ Ajouter un jour</button><button class="sm" data-act="start" data-i="-1">Séance libre</button></div>'+
  '<label class="f" style="margin-top:12px">Repos entre les séries (secondes)<input id="rest" inputmode="numeric" value="'+esc(c.rest||90)+'"></label></details>'}
@@ -383,7 +421,7 @@ function lastFeel(a){const key=a.baseId||a.dayId;const p=[...done()].reverse().f
 const endRow=()=>'<div class="row"><button class="pri" data-act="finish" style="flex:1">Terminer la séance</button>'+(S.ask==='cancel'?'<button data-act="cancel">Confirmer l\'abandon</button>':'<button class="ghost" data-act="askcancel">Abandonner</button>')+'</div>';
 function sessHead(a,btn){const el=Math.floor((Date.now()-a.start)/60000);const tot=a.ex.reduce((n,e)=>n+e.sets.length,0),dn=a.ex.reduce((n,e)=>n+e.sets.filter(t=>t.done).length,0);
  const lf=lastFeel(a);return '<div class="card sesshead"><div class="row"><div style="flex:1"><h2>'+esc(a.day)+'</h2><div class="mut"><span id="elapsed">'+el+' min</span> · '+dn+' / '+tot+' séries</div></div>'+btn+'</div><div class="prog"><i style="width:'+(tot?dn/tot*100:0)+'%"></i></div>'+(lf?'<div class="mut" style="margin-top:8px;font-size:14px">'+esc(lf)+'</div>':'')+'</div>'}
-function vActive(a){if(S.focus)return vFocus(a);
+function vActive(a){if(isP(a))return vPilates(a);if(S.focus)return vFocus(a);
  return sessHead(a,'<button class="sm" data-act="vfocus">Mode focus</button>')+a.ex.map((ex,i)=>exCard(a,ex,i,false)).join('')+addExCard()+feelCard(a)+watchBlock(a)+
  '<div class="card"><label class="f">Date de la séance<input type="date" id="sdate" value="'+esc(a.date)+'"></label></div>'+endRow()}
 function vFocus(a){const n=a.ex.length;const i=Math.max(0,Math.min(S.fi||0,n));S.fi=i;
@@ -418,12 +456,16 @@ function vGlobal(){const g=gStats();
  '<div class="list" style="margin-top:8px">'+g.cats.map(c=>'<div><span style="flex:1">'+esc(c.name)+'</span>'+(c.v!=null?'<span class="kv" style="font-size:20px">'+pct(c.v)+'</span>':'<span class="mut">pas encore assez de séances</span>')+'</div>').join('')+
  '<div><span style="flex:1">Volume des 7 derniers jours<div class="mut">'+Math.round(g.v1).toLocaleString('fr-FR')+' kg soulevés</div></span>'+(g.v0?'<span class="kv" style="font-size:20px">'+pct((g.v1/g.v0-1)*100)+'</span>':'<span class="mut">vs 7 jours d\'avant : –</span>')+'</div></div>'+
  (g.idx.length>1?'<div class="fig" data-chart="glob" style="min-height:180px;margin-top:8px"><svg></svg></div><div class="mut">Indice de force (100 = ta première séance)</div>':'')+'</div>'}
-function vHist(){const d=[...done()].reverse();if(!d.length)return '';
- return '<h2 style="margin-top:18px">Historique</h2><div class="card list">'+d.map(s=>{const n=s.ex.reduce((k,e)=>k+e.sets.length,0);const vol=s.ex.reduce((k,e)=>k+e.sets.reduce((q,t)=>q+(num(t.w)||0)*(num(t.r)||0),0),0);
+function vHist(){const d=done().concat(pdone()).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.end||0)-(a.end||0));if(!d.length)return '';
+ return '<h2 style="margin-top:18px">Historique</h2><div class="card list">'+d.map(s=>{if(isP(s))return hPil(s);const n=s.ex.reduce((k,e)=>k+e.sets.length,0);const vol=s.ex.reduce((k,e)=>k+e.sets.reduce((q,t)=>q+(num(t.w)||0)*(num(t.r)||0),0),0);
   const op=S.open===s.id;return '<div style="display:block"><div class="row" data-act="hopen" data-id="'+esc(s.id)+'" style="cursor:pointer"><div style="flex:1"><b>'+esc(fdate(s.date))+'</b> · '+esc(s.day)+'<div class="mut">'+(watchLine(s)?esc(watchLine(s))+'<br>':'')+s.ex.length+(s.ex.length>1?' exercices · ':' exercice · ')+n+(n>1?' séries · ':' série · ')+Math.round(vol).toLocaleString('fr-FR')+' kg soulevés</div></div><span class="mut">'+(op?'▲':'▼')+'</span></div>'+
   (op?'<div style="margin-top:8px">'+(feelLine(s)?'<div class="mut" style="margin-bottom:6px">'+esc(feelLine(s))+'</div>':'')+s.ex.map(e=>'<div class="mut"><b style="color:var(--ink)">'+esc(e.name)+'</b> : '+groups(e.sets,e.side).map(esc).join(' · ')+'</div>').join('')+
    watchBlock(s)+'<div class="row" style="margin-top:10px"><label class="f" style="flex:1">Date<input type="date" data-hdate="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+(S.ask==='h'+s.id?'<button class="pri sm" data-act="hdel" data-id="'+esc(s.id)+'">Confirmer</button>':'<button class="ghost sm" data-act="askh" data-id="'+esc(s.id)+'">Supprimer</button>')+'</div></div>':'')+'</div>'}).join('')+'</div>'}
 
+function hPil(s){const op=S.open===s.id;const dur=s.watch&&s.watch.min?Math.round(s.watch.min):s.end&&s.start?Math.round((s.end-s.start)/60000):null;
+ return '<div style="display:block"><div class="row" data-act="hopen" data-id="'+esc(s.id)+'" style="cursor:pointer"><div style="flex:1"><b>'+esc(fdate(s.date))+'</b> · Pilates Reformer<div class="mut">'+(watchLine(s)?esc(watchLine(s))+'<br>':'')+s.ex.length+(s.ex.length>1?' exercices':' exercice')+(dur&&!(s.watch&&s.watch.min)?' · '+dur+' min':'')+'</div></div><span class="mut">'+(op?'▲':'▼')+'</span></div>'+
+ (op?'<div style="margin-top:8px">'+(feelLine(s)?'<div class="mut" style="margin-bottom:6px">'+esc(feelLine(s))+'</div>':'')+s.ex.map(e=>'<div class="mut"><b style="color:var(--ink)">'+esc(e.name)+'</b>'+(pLine(e)?' : '+esc(pLine(e)):'')+'</div>').join('')+
+  watchBlock(s)+'<div class="row" style="margin-top:10px"><label class="f" style="flex:1">Date<input type="date" data-hdate="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+(S.ask==='h'+s.id?'<button class="pri sm" data-act="hdel" data-id="'+esc(s.id)+'">Confirmer</button>':'<button class="ghost sm" data-act="askh" data-id="'+esc(s.id)+'">Supprimer</button>')+'</div></div>':'')+'</div>'}
 const favs=()=>cfg().favs||[];const isFav=l=>favs().some(f=>f.label===l);
 function favChips(){const f=favs();if(!f.length)return '<div class="mut" style="font-size:13px;margin-bottom:6px">Astuce : touche ★ sur un repas pour l\'ajouter en un appui la prochaine fois.</div>';
  return '<div class="chips" style="margin:6px 0 10px">'+f.map((x,k)=>'<button data-act="favadd" data-i="'+k+'">'+esc(x.label)+' <span class="mut">'+Math.round(x.kcal)+'</span></button>').join('')+'</div>'}
@@ -575,7 +617,10 @@ document.addEventListener('click',ev=>{const fg=ev.target.closest('.fig');if(fg)
  sdel:()=>{a.ex[i].sets.splice(j,1);saveSoon(a);render()},exdel:()=>{a.ex.splice(i,1);saveSoon(a);render()},
  exadd:()=>{const v=$('exnew').value.trim();if(!v)return;const gs=S.exGuess&&S.exGuess.name===v&&S.exGuess.side;const ph=S.exPhoto;S.exGuess=null;S.exPhoto=null;a.ex.push(mkEx(v,null,3,!!gs));
   if(!imgOf(v)){if(ph)sqJpeg(ph).then(bl=>setImg(v,bl)).catch(()=>{});else genPicto(v,true)}saveSoon(a);render()},
- finish:()=>finish(),askcancel:()=>{S.ask='cancel';render()},
+ finish:()=>finish(),pstart:()=>startPilates(),pfinish:()=>pFinish(),
+ pchk:()=>{a.ex[i].done=!a.ex[i].done;saveSoon(a);render()},pxdel:()=>{a.ex.splice(i,1);saveSoon(a);render()},
+ pspr:()=>{const e=a.ex[i];e.sp=Object.assign({},e.sp);const k=b.dataset.k;e.sp[k]=((e.sp[k]||0)+1)%5;saveSoon(a);render()},psp0:()=>{a.ex[i].sp={};saveSoon(a);render()},
+ pxadd:()=>{a.ex.push(mkP(b.dataset.n));saveSoon(a);render()},pxnew:()=>{const v=$('pxnew').value.trim();if(!v)return;a.ex.push(mkP(v.slice(0,60)));saveSoon(a);render()},askcancel:()=>{S.ask='cancel';render()},
  cancel:()=>{S.sessions=S.sessions.filter(s=>s.id!==a.id);save('sessions',a.id,DEL);S.activeId=null;S.ask=null;stopTimer();render()},
  't-':()=>{if(S.timer){S.timer.end-=15000;tick();if(S.timer)nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},'t+':()=>{if(S.timer){S.timer.end+=15000;S.timer.dur+=15;tick();nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},tstop:()=>stopTimer(),
  hopen:()=>{S.open=S.open===id?null:id;S.ask=null;render()},askh:()=>{S.ask='h'+id;render()},
@@ -599,6 +644,7 @@ document.addEventListener('input',ev=>{const t=ev.target,a=active();
  if(t.dataset.sw!=null&&a){a.ex[+t.dataset.sw].sets[+t.dataset.j].w=t.value;saveSoon(a)}
  else if(t.dataset.sr!=null&&a){a.ex[+t.dataset.sr].sets[+t.dataset.j].r=t.value;saveSoon(a)}
  else if(t.dataset.wk){const x=S.sessions.find(q=>q.id===t.dataset.sid);if(x){x.watch=Object.assign({},x.watch);x.watch[t.dataset.wk]=num(t.value);saveSess(x)}}
+ else if(t.dataset.px!=null&&a){a.ex[+t.dataset.px][t.dataset.pk]=t.value;saveSoon(a)}
  else if(t.id==='snote'&&a){a.note=t.value.slice(0,200);saveSoon(a)}
  else if(t.id==='mtext')S.mealText=t.value;
  else if(t.dataset.di!=null&&S.draft)S.draft.items[+t.dataset.di][t.dataset.k]=t.value;
