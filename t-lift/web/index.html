@@ -303,11 +303,12 @@ function vRecap(){const s=S.sessions.find(x=>x.id===S.recap);if(!s){S.recap=null
  '<button class="pri" data-act="closerecap" style="width:100%;margin-top:14px">Retour à l\'accueil</button>'}
 /* ---------- pilates reformer ---------- */
 const PEX=['Footwork','Hundred','Short spine','Long stretch','Down stretch','Up stretch','Elephant','Knee stretches','Rowing','Feet in straps','Frog','Leg circles','Bridging','Stomach massage','Running','Side splits','Mermaid','Teaser','Arm series','Chest expansion','Long box · pulling straps','Short box · round back'];
-const SPR=[['r','rouge','#e0322b'],['b','bleu','#2f7de1'],['j','jaune','#f2c230'],['v','vert','#2fa84f']];
+const SPR=[['r','rouge','#e0322b',2,'fort'],['b','bleu','#2f7de1',2,'moyen'],['j','jaune','#f2c230',1,'léger']];
+const spFit=sp=>{sp=sp||{};const o={};SPR.forEach(([k,,,m])=>{if(sp[k]>0)o[k]=Math.min(sp[k],m)});return o};
 const sprTxt=sp=>{sp=sp||{};const p=SPR.filter(([k])=>sp[k]>0).map(([k,n])=>sp[k]+' '+n+(sp[k]>1?'s':''));return p.length?p.join(' + '):''};
 const pLine=e=>{const p=[];const t=sprTxt(e.sp);if(t)p.push(t);if(num(e.reps))p.push(num(e.reps)+' reps');if(num(e.min))p.push(fk(num(e.min))+' min');return p.join(' · ')};
 function lastP(name,skip){const d=pdone();for(let i=d.length-1;i>=0;i--){if(d[i].id===skip)continue;const x=d[i].ex.find(e=>e.name===name);if(x)return{e:x,date:d[i].date}}return null}
-const mkP=name=>{const l=lastP(name);return{name,sp:l?clone(l.e.sp||{}):{},reps:l&&l.e.reps!=null?String(l.e.reps):'',min:l&&l.e.min!=null?String(l.e.min).replace('.',','):'',done:false}};
+const mkP=name=>{const l=lastP(name);return{name,sp:l?spFit(l.e.sp):{},reps:l&&l.e.reps!=null?String(l.e.reps):'',min:l&&l.e.min!=null?String(l.e.min).replace('.',','):'',done:false}};
 function startPilates(){const a=active();if(a)return toast('Termine ou abandonne d\'abord la séance en cours.');const L=pdone().slice(-1)[0];
  const s={id:uid(),date:today(),day:'Pilates Reformer',dayId:'pilates',kind:'pilates',baseId:null,status:'active',start:Date.now(),ex:L?L.ex.map(e=>mkP(e.name)):[]};
  S.sessions.push(s);S.activeId=s.id;S.tab='seance';save('sessions',s.id,s);render();scrollTo(0,0)}
@@ -315,7 +316,7 @@ function pCard(a,e,i){const l=lastP(e.name,a.id);const sp=e.sp||{};
  return '<div class="card ex"><div class="exh"><h3>'+esc(e.name)+'</h3><button class="chk'+(e.done?' on':'')+'" data-act="pchk" data-i="'+i+'" aria-label="Exercice fait">✓</button><button class="x" data-act="pxdel" data-i="'+i+'" aria-label="Retirer l\'exercice">×</button></div>'+
  (l&&pLine(l.e)?'<div class="hint">Dernière fois ('+esc(fdate(l.date,{day:'numeric',month:'short'}))+') : '+esc(pLine(l.e))+'</div>':'')+
  '<div class="mut" style="font-size:13px;margin:6px 0 4px">Ressorts'+(sprTxt(sp)?' : <b style="color:var(--ink)">'+esc(sprTxt(sp))+'</b>':' : touche une couleur pour ajouter un ressort')+'</div>'+
- '<div class="spr">'+SPR.map(([k,n,c])=>'<button data-act="pspr" data-i="'+i+'" data-k="'+k+'" aria-label="Ajouter un ressort '+n+'"><i style="background:'+c+'"></i>'+(sp[k]||0)+'</button>').join('')+'<button class="ghost" data-act="psp0" data-i="'+i+'" aria-label="Remettre les ressorts à zéro">↺</button></div>'+
+ '<div class="spr">'+SPR.map(([k,n,c,m,f])=>'<button data-act="pspr" data-i="'+i+'" data-k="'+k+'" aria-label="Ajouter un ressort '+n+' ('+f+')"><i style="background:'+c+'"></i>'+(sp[k]||0)+'</button>').join('')+'<button class="ghost" data-act="psp0" data-i="'+i+'" aria-label="Remettre les ressorts à zéro">↺</button></div>'+
  '<div class="grid2" style="margin-top:8px"><label class="f">Reps<input inputmode="numeric" data-px="'+i+'" data-pk="reps" value="'+esc(e.reps)+'"></label><label class="f">Durée (min)<input inputmode="decimal" data-px="'+i+'" data-pk="min" value="'+esc(e.min)+'"></label></div></div>'}
 function pAddCard(a){const have=new Set(a.ex.map(e=>e.name));const seen=[...new Set(pdone().flatMap(s=>s.ex.map(e=>e.name)))];const list=[...new Set(seen.concat(PEX))].filter(n=>!have.has(n));
  return '<div class="card"><h3>Ajouter un exercice</h3><div class="chips wrapc" style="margin:8px 0">'+list.map(n=>'<button data-act="pxadd" data-n="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div>'+
@@ -749,7 +750,7 @@ document.addEventListener('click',ev=>{const fg=ev.target.closest('.fig');if(fg)
   if(!imgOf(v)){if(ph)sqJpeg(ph).then(bl=>setImg(v,bl)).catch(()=>{});else genPicto(v,true)}saveSoon(a);render()},
  finish:()=>finish(false),pstart:()=>startPilates(),pfinish:()=>pFinish(),
  pchk:()=>{a.ex[i].done=!a.ex[i].done;saveSoon(a);render()},pxdel:()=>{const ex=a.ex.splice(i,1)[0];saveSoon(a);render();undoToast(ex.name+' retiré',()=>{if(active()===a){a.ex.splice(Math.min(i,a.ex.length),0,ex);saveSoon(a);render()}})},
- pspr:()=>{const e=a.ex[i];e.sp=Object.assign({},e.sp);const k=b.dataset.k;e.sp[k]=((e.sp[k]||0)+1)%5;saveSoon(a);render()},psp0:()=>{a.ex[i].sp={};saveSoon(a);render()},
+ pspr:()=>{const e=a.ex[i];e.sp=Object.assign({},e.sp);const k=b.dataset.k;e.sp[k]=((e.sp[k]||0)+1)%((SPR.find(s=>s[0]===k)||[,,,0])[3]+1);saveSoon(a);render()},psp0:()=>{a.ex[i].sp={};saveSoon(a);render()},
  pxadd:()=>{a.ex.push(mkP(b.dataset.n));saveSoon(a);render()},pxnew:()=>{const v=$('pxnew').value.trim();if(!v)return;delete S.keep.pxnew;a.ex.push(mkP(v.slice(0,60)));saveSoon(a);render()},askcancel:()=>{S.ask='cancel';render()},
  cancel:()=>{clearTimeout(sT);S.sessions=S.sessions.filter(s=>s.id!==a.id);save('sessions',a.id,DEL);S.activeId=null;S.ask=null;stopTimer();render()},
  't-':()=>{if(S.timer){S.timer.end-=15000;tick();if(S.timer)nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},'t+':()=>{if(S.timer){S.timer.end+=15000;S.timer.dur+=15;tick();nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},tstop:()=>stopTimer(),
