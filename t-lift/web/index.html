@@ -173,9 +173,10 @@ const prof=()=>Object.assign({},DEFPROF,cfg().profile||{});const isF=()=>prof().
 const GOALS={perte:'perdre du gras',maintien:'garder son poids et se renforcer',prise:'prendre du muscle (prise de masse sèche)'};
 const fem=(m,f)=>isF()?f:m;
 function profTxt(){const p=prof(),c=cfg();return (p.sex==='f'?'Une femme':p.sex==='h'?'Un homme':'Une personne')+(c.height?' de '+c.height+' cm':'')+', objectif : '+(GOALS[p.goal]||'non précisé')+', '+WG()+' séances par semaine'}const kv=(id,d)=>S.keep[id]!=null?S.keep[id]:d;
-const isP=s=>s.kind==='pilates';
+const isP=s=>s.kind==='pilates';const isH=s=>s.kind==='heat';
+const hdone=()=>S.sessions.filter(s=>s.status==='done'&&isH(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
 const pdone=()=>S.sessions.filter(s=>s.status==='done'&&isP(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
-const done=()=>S.sessions.filter(s=>s.status==='done'&&!isP(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
+const done=()=>S.sessions.filter(s=>s.status==='done'&&!isP(s)&&!isH(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
 const active=()=>S.sessions.find(s=>s.id===S.activeId);
 let toastT;function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',2600)}
 function setSync(k,e){const el=$('sync');el.hidden=k==='ok';if(k==='ok'){el.textContent='Sauvegardé';el.style.color=''}else if(k==='ro'){el.textContent='Lecture seule';el.style.color='var(--acc)';if(!S.roWarned){S.roWarned=1;toast('Tu n\'as pas le droit d\'enregistrer : demande au propriétaire un accès Éditeur.')}}else if(k==='off'){el.textContent='Sauvegarde indisponible';el.style.color='var(--acc)'}else{el.textContent='Pas sauvegardé · nouvel essai…';el.style.color='var(--acc)';if(e)console.warn(e)}}
@@ -209,7 +210,7 @@ function exStats(name){const md=exMode(name);return done().map(s=>{const x=s.ex.
 const setTxt=(t,side,md)=>{const w=num(t.w),r=num(t.r);const rr=(r!=null?fk(r):'?')+(md==='time'?' s':' reps');return w?fk(w)+(side?' kg/côté':' kg')+' × '+rr:rr};
 const bestTxt=st=>st.md==='w'?'1RM estimé '+fk(st.best)+' kg':st.md==='time'?'meilleur temps '+fk(st.best)+' s':'meilleure série '+fk(st.best)+' reps';
 const evol=e=>e.time?0:e.sets.reduce((m,t)=>m+(num(t.w)||0)*(num(t.r)||0),0)*(e.side?2:1);
-function allNames(){const n=new Set();cfg().program.forEach(d=>d.ex.forEach(e=>n.add(e.name)));S.sessions.forEach(s=>{if(!isP(s))s.ex.forEach(e=>n.add(e.name))});return[...n].sort((a,b)=>a.localeCompare(b,'fr'))}
+function allNames(){const n=new Set();cfg().program.forEach(d=>d.ex.forEach(e=>n.add(e.name)));S.sessions.forEach(s=>{if(!isP(s)&&!isH(s))s.ex.forEach(e=>n.add(e.name))});return[...n].sort((a,b)=>a.localeCompare(b,'fr'))}
 /* records : une série bat le meilleur score passé (1RM estimé, reps ou secondes) ou, avec charge, la meilleure charge déjà faite pour au moins ce nombre de reps */
 const xsets=(ss,name)=>ss.flatMap(s=>s.ex.filter(e=>e.name===name).flatMap(e=>e.sets)).map(t=>({w:num(t.w)||0,r:num(t.r)||0})).filter(t=>t.r>0);
 function isRecS(name,sid){const d=done(),k=d.findIndex(s=>s.id===sid);if(k<0)return false;const past=xsets(d.slice(0,k),name),cur=xsets([d[k]],name);if(!past.length||!cur.length)return false;
@@ -301,6 +302,23 @@ function vRecap(){const s=S.sessions.find(x=>x.id===S.recap);if(!s){S.recap=null
  '<div class="card"><div class="tl">Records</div><div class="val">'+rec+'</div><div class="tl">battu'+(rec>1?'s':'')+' aujourd\'hui</div></div></div>'+
  '<div class="sech"><h3>Exercice par exercice</h3></div><div class="card">'+rows+'</div>'+
  '<button class="pri" data-act="closerecap" style="width:100%;margin-top:14px">Retour à l\'accueil</button>'}
+/* ---------- sauna / hammam ----------
+   Calories = MET x dépense au repos x durée. Dépense au repos : métabolisme de base mesuré (/1440 par minute), sinon 1 kcal par kg et par heure.
+   MET retenus : sauna 2,5, hammam 2. Les études au brassard trouvent plus (Podstawski 2022 : ~67 kcal en 10 min à 90 °C pour 72 kg),
+   mais ces capteurs surestiment dans la chaleur : on reste prudent. Enregistré dans sessions avec kind:'heat', hors stats muscu et Pilates. */
+const HEAT={sauna:['Sauna',2.5],hammam:['Hammam',2]};
+function heatBase(){const b=[...S.body].sort((x,y)=>x.date<y.date?1:-1);const m=b.find(x=>num(x.bmr)!=null),w=b.find(x=>num(x.weight)!=null);
+ if(m)return{pm:num(m.bmr)/1440,src:'ton métabolisme de base ('+Math.round(num(m.bmr))+' kcal)'};
+ if(w)return{pm:num(w.weight)/60,src:'ton poids ('+fk(num(w.weight))+' kg)'};return{pm:70/60,src:'un poids par défaut de 70 kg (ajoute une pesée dans Corps)'}}
+const heatK=(t,mn)=>Math.round(HEAT[t][1]*heatBase().pm*mn);
+function heatEst(t,mn){return mn>0?'≈ <b style="color:var(--ink)">'+heatK(t,mn)+' kcal</b> pour '+mn+' min de '+HEAT[t][0].toLowerCase()+', calculé avec '+heatBase().src+'. Le poids perdu sur la balance est surtout de l\'eau : bois un ou deux grands verres en sortant.':'Calcul avec '+heatBase().src+'.'}
+function heatCard(){const t=S.heatT||'sauna',mn=num(kv('hmin',''));const L=hdone().slice(-1)[0],wk=hdone().filter(x=>ago(x.date)<=6),wkk=wk.reduce((q,x)=>q+(x.kcal||0),0);
+ return '<div class="card"><h3>Sauna · Hammam</h3><div class="mut">Choisis, indique la durée : l\'app estime les calories dépensées.'+(wk.length?' 7 derniers jours : '+wk.length+' fois, environ '+wkk+' kcal.':'')+'</div>'+
+ '<div class="chips" style="margin-top:10px">'+Object.keys(HEAT).map(k=>'<button data-act="heattype" data-k="'+k+'" class="'+(k===t?'on':'')+'">'+HEAT[k][0]+'</button>').join('')+'</div>'+
+ '<div class="row" style="margin-top:8px"><label class="f" style="flex:1">Durée (minutes)<input id="hmin" data-keep inputmode="numeric" value="'+esc(kv('hmin',''))+'" placeholder="'+(L?L.min:15)+'"></label><button class="sm" data-act="heatsave" style="align-self:flex-end">Enregistrer</button></div>'+
+ '<div class="mut" id="hest" style="margin-top:6px">'+heatEst(t,mn)+'</div></div>'}
+function hHeat(s){const op=S.open===s.id;return '<div style="display:block"><div class="row" data-act="hopen" data-id="'+esc(s.id)+'" style="cursor:pointer"><div style="flex:1"><b>'+esc(fdate(s.date))+'</b> · '+esc(s.day)+'<div class="mut">'+s.min+' min · environ '+s.kcal+' kcal dépensées</div></div><span class="mut">'+(op?'▲':'▼')+'</span></div>'+
+ (op?'<div class="row" style="margin-top:10px"><label class="f" style="flex:1">Date<input type="date" data-hdate="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+(S.ask==='h'+s.id?'<button class="pri sm" data-act="hdel" data-id="'+esc(s.id)+'">Confirmer</button>':'<button class="ghost sm" data-act="askh" data-id="'+esc(s.id)+'">Supprimer</button>')+'</div>':'')+'</div>'}
 /* ---------- pilates reformer ---------- */
 const PEX=['Footwork','Hundred','Short spine','Long stretch','Down stretch','Up stretch','Elephant','Knee stretches','Rowing','Feet in straps','Frog','Leg circles','Bridging','Stomach massage','Running','Side splits','Mermaid','Teaser','Arm series','Chest expansion','Long box · pulling straps','Short box · round back'];
 const SPR=[['r','rouge','#e0322b',2,'fort'],['b','bleu','#2f7de1',2,'moyen'],['j','jaune','#f2c230',1,'léger']];
@@ -439,7 +457,7 @@ function vSeance(){const a=active();if(a)return vActive(a);const c=cfg();
  return hero+'<h3 style="margin:18px 0 0">Ou choisis une autre séance</h3>'+
  c.program.map((p,i)=>{if(i===ni)return '';if(p.rappel)return vRappel(c,i,d);const last=lastOf(d,p);
   return '<div class="card day"><div style="flex:1"><h3>'+esc(p.name)+'</h3><div class="mut">'+(p.ex.length?p.ex.length+(p.ex.length>1?' exercices':' exercice'):'Aucun exercice pour l\'instant')+(last?' · faite le '+esc(fdate(last.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="start" data-i="'+i+'">Commencer</button></div>'}).join('')+
- (()=>{const lp=pdone().slice(-1)[0];return '<div class="card day"><div style="flex:1"><h3>Pilates Reformer</h3><div class="mut">Hors rotation : ressorts, reps et durée par exercice'+(lp?' · fait le '+esc(fdate(lp.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="pstart">Commencer</button></div>'})()+
+ (()=>{const lp=pdone().slice(-1)[0];return '<div class="card day"><div style="flex:1"><h3>Pilates Reformer</h3><div class="mut">Hors rotation : ressorts, reps et durée par exercice'+(lp?' · fait le '+esc(fdate(lp.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="pstart">Commencer</button></div>'})()+heatCard()+
  '<details class="card" data-k="reg"'+(S.det.reg||S.imp||S.exportTxt?' open':'')+'><summary>Réglages et sauvegarde</summary>'+c.program.map((p,i)=>p.rappel?'':'<div class="row" style="padding:6px 0"><span style="flex:1">'+esc(p.name)+'</span><button class="sm" data-act="edit" data-i="'+i+'">Modifier</button></div>').join('')+
  '<div class="row" style="margin-top:8px"><button class="sm" data-act="genmiss">Dessiner les images manquantes</button><button class="sm" data-act="addday">+ Ajouter un jour</button><button class="sm" data-act="start" data-i="-1">Séance libre</button></div>'+
  '<label class="f" style="margin-top:12px">Repos entre les séries (secondes)<input id="rest" inputmode="numeric" value="'+esc(c.rest||90)+'"></label>'+
@@ -540,8 +558,8 @@ function vGlobal(){const g=gStats();
  '<div class="list" style="margin-top:8px">'+g.cats.map(c=>'<div><span style="flex:1">'+esc(c.name)+'</span>'+(c.v!=null?'<span class="kv" style="font-size:20px">'+pct(c.v)+'</span>':'<span class="mut">pas encore assez de séances</span>')+'</div>').join('')+
  '<div><span style="flex:1">Volume des 7 derniers jours<div class="mut">'+Math.round(g.v1).toLocaleString('fr-FR')+' kg soulevés</div></span>'+(g.v0?'<span class="kv" style="font-size:20px">'+pct((g.v1/g.v0-1)*100)+'</span>':'<span class="mut">vs 7 jours d\'avant : –</span>')+'</div></div>'+
  (g.idx.length>1?'<div class="fig" data-chart="glob" style="min-height:180px;margin-top:8px"><svg></svg></div><div class="mut">Indice de force (100 = ta première séance)</div>':'')+'</div>'}
-function vHist(){const d=done().concat(pdone()).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.end||0)-(a.end||0));if(!d.length)return '';
- return '<h2 style="margin-top:18px">Historique</h2><div class="card list">'+d.map(s=>{if(isP(s))return hPil(s);const n=s.ex.reduce((k,e)=>k+e.sets.length,0);const vol=svol(s);
+function vHist(){const d=done().concat(pdone(),hdone()).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.end||0)-(a.end||0));if(!d.length)return '';
+ return '<h2 style="margin-top:18px">Historique</h2><div class="card list">'+d.map(s=>{if(isP(s))return hPil(s);if(isH(s))return hHeat(s);const n=s.ex.reduce((k,e)=>k+e.sets.length,0);const vol=svol(s);
   const op=S.open===s.id;return '<div style="display:block"><div class="row" data-act="hopen" data-id="'+esc(s.id)+'" style="cursor:pointer"><div style="flex:1"><b>'+esc(fdate(s.date))+'</b> · '+esc(s.day)+'<div class="mut">'+(watchLine(s)?esc(watchLine(s))+'<br>':'')+s.ex.length+(s.ex.length>1?' exercices · ':' exercice · ')+n+(n>1?' séries · ':' série · ')+Math.round(vol).toLocaleString('fr-FR')+' kg soulevés</div></div><span class="mut">'+(op?'▲':'▼')+'</span></div>'+
   (op?'<div style="margin-top:8px">'+(feelLine(s)?'<div class="mut" style="margin-bottom:6px">'+esc(feelLine(s))+'</div>':'')+s.ex.map(e=>'<div class="mut"><b style="color:var(--ink)">'+esc(e.name)+'</b> : '+groups(e.sets,e.side,e.time).map(esc).join(' · ')+'</div>').join('')+
    watchBlock(s)+'<div class="row" style="margin-top:10px"><label class="f" style="flex:1">Date<input type="date" data-hdate="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+(S.ask==='h'+s.id?'<button class="pri sm" data-act="hdel" data-id="'+esc(s.id)+'">Confirmer</button>':'<button class="ghost sm" data-act="askh" data-id="'+esc(s.id)+'">Supprimer</button>')+'</div></div>':'')+'</div>'}).join('')+'</div>'}
@@ -755,6 +773,9 @@ document.addEventListener('click',ev=>{const fg=ev.target.closest('.fig');if(fg)
  cancel:()=>{clearTimeout(sT);S.sessions=S.sessions.filter(s=>s.id!==a.id);save('sessions',a.id,DEL);S.activeId=null;S.ask=null;stopTimer();render()},
  't-':()=>{if(S.timer){S.timer.end-=15000;tick();if(S.timer)nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},'t+':()=>{if(S.timer){S.timer.end+=15000;S.timer.dur+=15;tick();nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},tstop:()=>stopTimer(),
  hopen:()=>{S.open=S.open===id?null:id;S.ask=null;render()},askh:()=>{S.ask='h'+id;render()},
+ heattype:()=>{S.heatT=b.dataset.k;render()},
+ heatsave:()=>{const t=S.heatT||'sauna',mn=Math.round(num($('hmin').value)||0);if(!(mn>0&&mn<=240))return toast('Indique la durée en minutes.');const k=heatK(t,mn);
+  const s={id:uid(),date:today(),kind:'heat',heat:t,day:HEAT[t][0],status:'done',min:mn,kcal:k,end:Date.now(),ex:[]};S.sessions.push(s);save('sessions',s.id,s);delete S.keep.hmin;render();toast(HEAT[t][0]+' : '+mn+' min, environ '+k+' kcal')},
  hdel:()=>{clearTimeout(hT[id]);S.sessions=S.sessions.filter(s=>s.id!==id);save('sessions',id,DEL);S.ask=null;render()},
  nprev:()=>{S.nutDate=addDays(S.nutDate,-1);render()},nnext:()=>{S.nutDate=addDays(S.nutDate,1);render()},
  wadd:()=>addWater(S.tab==='nutrition'?S.nutDate:today(),i),askwgoal:()=>{S.ask='wgoal';render()},wgoal:()=>{const v=num($('wg').value);if(v&&v>0){c.goals=Object.assign({},c.goals,{water:Math.round(v<30?v*1000:v)});saveCfg(c)}delete S.keep.wg;S.ask=null;render()},
@@ -794,6 +815,7 @@ document.addEventListener('input',ev=>{const t=ev.target,a=active();if(t.dataset
  else if(t.dataset.wk){const x=S.sessions.find(q=>q.id===t.dataset.sid);if(x){x.watch=Object.assign({},x.watch);x.watch[t.dataset.wk]=num(t.value);saveSess(x)}}
  else if(t.dataset.px!=null&&a){a.ex[+t.dataset.px][t.dataset.pk]=t.value;saveSoon(a)}
  else if(t.id==='snote'&&a){a.note=t.value.slice(0,200);saveSoon(a)}
+ else if(t.id==='hmin'){const h=$('hest');if(h)h.innerHTML=heatEst(S.heatT||'sauna',num(t.value))}
  else if(t.id==='mtext')S.mealText=t.value;
  else if(t.dataset.di!=null&&S.draft){S.draft.items[+t.dataset.di][t.dataset.k]=t.value;if(S.draft.base||S.draft.mult!==1){S.draft.base=null;S.draft.mult=1;document.querySelectorAll('[data-act="dscale"]').forEach(e=>e.classList.toggle('on',e.dataset.k==='1'))}}
  else if(t.dataset.dl)S.draft.label=t.value;
