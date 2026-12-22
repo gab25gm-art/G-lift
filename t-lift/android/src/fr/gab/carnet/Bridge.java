@@ -1,6 +1,5 @@
 package fr.gab.carnet;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -8,10 +7,10 @@ import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
 
-/** Ponts limités exposés à la page : minuteur de repos et suivi des calories du jour. */
+/** Ponts limités exposés à la page : minuteur de repos, calories du jour, reprise d'une photo après une coupure. */
 public class Bridge {
-    final Activity act;
-    Bridge(Activity a) { act = a; }
+    final MainActivity act;
+    Bridge(MainActivity a) { act = a; }
 
     @JavascriptInterface public int version() { return 1; }
 
@@ -28,6 +27,11 @@ public class Bridge {
     }
 
     @JavascriptInterface public void cancelRest() { Notif.cancelRest(act); }
+
+    /** Avant d'ouvrir l'appareil photo : la page confie où elle en était. */
+    @JavascriptInterface public void markShot(String ctx) { if (ctx != null && ctx.length() < 20000) act.markShot(ctx); }
+    @JavascriptInterface public String lostShot() { return act.lostShot(); }
+    @JavascriptInterface public void clearShot() { act.clearShot(); }
 
     @JavascriptInterface public void setDayKcal(String day, int kcal, int goal) {
         if (day == null || !day.matches("\\d{4}-\\d{2}-\\d{2}")) return;

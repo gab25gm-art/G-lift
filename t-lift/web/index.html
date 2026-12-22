@@ -843,6 +843,30 @@ document.addEventListener('change',async ev=>{const t=ev.target,a=active();
    S.shot=null;render();let n=0;BODY.forEach(([k])=>{const z=num(v[k]);if(z!=null){const el=$('b_'+k);if(el){el.value=S.keep['b_'+k]=String(z).replace('.',',');n++}}});if(v.date&&/^\d{4}-\d{2}-\d{2}$/.test(v.date))$('b_date').value=S.keep.b_date=v.date;
    const d=document.querySelector('#main details[data-k="bdet"]');if(d&&n>1){d.open=true;S.det.bdet=true}toast(n?n+' valeur'+(n>1?'s':'')+' lue'+(n>1?'s':'')+' : vérifie puis Enregistrer':'Aucune valeur trouvée sur la capture')}catch(e){S.shot=null;render();shotErr(e)}}
  else if(t.id==='mphoto'&&t.files&&t.files[0]){S.photo=await shrink(t.files[0]);if(S.photoUrl)URL.revokeObjectURL(S.photoUrl);S.photoUrl=URL.createObjectURL(S.photo);render()}});
+/* ---------- reprise d'une photo ----------
+   Android peut fermer l'app pendant que l'appareil photo est ouvert. Avant d'ouvrir le sélecteur on note où on en est ;
+   au redémarrage on revient au même endroit et la photo, gardée par l'app Android, est traitée comme si de rien n'était. */
+const SHK='glift-shot',SHMAX=6e5;
+const shotIn=t=>t&&t.type==='file'&&t.id!=='imp';
+function shotClear(){try{localStorage.removeItem(SHK)}catch(e){}nat('clearShot')}
+document.addEventListener('click',ev=>{const t=ev.target;if(!shotIn(t))return;
+ const o=JSON.stringify({at:Date.now(),id:t.id,w:t.dataset.wshot||'',tab:S.tab,fi:S.fi||0,th:S.thumbFor||null,open:S.open,exSel:S.exSel,nut:S.nutDate,meal:S.mealText,keep:S.keep,det:S.det});
+ try{localStorage.setItem(SHK,o)}catch(e){}nat('markShot',o)},true);
+document.addEventListener('change',ev=>{if(shotIn(ev.target))shotClear()},true);
+document.addEventListener('cancel',ev=>{if(shotIn(ev.target))shotClear()},true);
+function shotRead(){let o=null,img='';
+ try{const r=NAT&&NAT.lostShot&&NAT.lostShot();if(r){const j=JSON.parse(r);o=JSON.parse(j.ctx);img=j.img||''}}catch(e){}
+ if(!o&&!(NAT&&NAT.lostShot))try{o=JSON.parse(localStorage.getItem(SHK)||'null')}catch(e){}
+ return o&&Date.now()-o.at<SHMAX&&Date.now()>=o.at?{o,img}:null}
+const lost=shotRead();
+if(lost){const o=lost.o;S.tab=o.tab||S.tab;S.fi=o.fi||0;S.thumbFor=o.th||null;S.open=o.open||null;S.exSel=o.exSel||null;S.nutDate=o.nut||S.nutDate;S.mealText=o.meal||'';S.keep=o.keep||{};S.det=o.det||{}}
+function shotResume(){const {o,img}=lost;shotClear();
+ const sel=o.w?'[data-wshot="'+CSS.escape(o.w)+'"]':'#'+CSS.escape(o.id),el=document.querySelector('#main '+sel);if(el)(el.closest('.card')||el).scrollIntoView({block:'center'});
+ if(!img)return toast('Android a coupé l\'app pendant la photo : réessaie.');
+ const bin=atob(img),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);
+ const dt=new DataTransfer();dt.items.add(new File([u],'photo.jpg',{type:'image/jpeg'}));
+ const i=document.createElement('input');i.type='file';i.hidden=true;i.id=o.id||'';if(o.w)i.dataset.wshot=o.w;i.files=dt.files;
+ document.body.appendChild(i);i.dispatchEvent(new Event('change',{bubbles:true}));i.remove()}
 let tx=null,ty=0;document.addEventListener('touchstart',e=>{if(e.touches.length!==1||e.target.closest('input,textarea,.chips,.fig')){tx=null;return}tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
 document.addEventListener('touchend',e=>{if(tx==null||S.tab!=='seance'||!S.focus||!active())return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;tx=null;
  if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)){const n=active().ex.length;S.fi=Math.max(0,Math.min(n,(S.fi||0)+(dx<0?1:-1)));render();scrollTo(0,0)}},{passive:true});
@@ -860,14 +884,15 @@ function onData(key,arr){S.loaded[key]=true;const srv=new Set(arr.map(x=>x.id));
    else arr=arr.filter(s=>s.id!==loc.id).concat([loc])}
   else{const ac=arr.find(s=>s.status==='active');if(ac)S.activeId=ac.id}
   srv.forEach(id=>seen[id]=1)}
- S[key]=arr;render(true)}
+ S[key]=arr;render(true);shotGo()}
+let shotDone=!lost;function shotGo(){if(shotDone||!S.ready)return;shotDone=true;render();shotResume()}
 render();
 (async()=>{let db=null;try{db=await claude.use('db')}catch(e){}
  if(!db){S.dbOff=true;setSync('off');render();return}
  S.db=db;restorePend();const slow=setTimeout(()=>{if(!S.ready){const el=$('sync');el.hidden=false;el.textContent='Connexion lente…'}},10000);
  const fail=e=>{if(!S.ready){S.loadErr=true;clearTimeout(slow);render()}setSync('err',e)};
  ['sessions','meals','body','water'].forEach(k=>db.collection(k).onSnapshot(sn=>{clearTimeout(slow);syncState();onData(k,sn.docs.map(d=>clone(d.data())))},fail));
- db.doc('settings/main').onSnapshot(sn=>{S.loaded.settings=true;if(sn.exists&&!('settings/main' in PEND))S.settings=clone(sn.data());render(true)},fail)})();
+ db.doc('settings/main').onSnapshot(sn=>{S.loaded.settings=true;if(sn.exists&&!('settings/main' in PEND))S.settings=clone(sn.data());render(true);shotGo()},fail)})();
 }
 </script>
 </body>

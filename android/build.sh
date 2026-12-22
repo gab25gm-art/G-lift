@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Construit G-Lift.apk sans Gradle.
+# Construit G-Lift.apk sans Gradle (identifiant fr.gab.glift ; jusqu'à la 1.4 c'était fr.gab.carnet, signé avec une clé perdue).
 # Prérequis : Java 17+, et dans SDK_DIR :
 #   - build-tools 34 (aapt2, zipalign, apksigner), ex. SDK_DIR/build-tools
 #   - android.jar de la plateforme 34, ex. SDK_DIR/android-34/android.jar
@@ -16,7 +16,7 @@ KS_PASS=${KS_PASS:?Définis KS_PASS (mot de passe de la clé)}
 
 rm -rf build && mkdir -p build/res build/gen build/cls build/dex
 "$BT/aapt2" compile --dir res -o build/res/
-"$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml --java build/gen build/res/*.flat --min-sdk-version 24 --target-sdk-version 34
+"$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml --java build/gen build/res/*.flat --rename-manifest-package fr.gab.glift --min-sdk-version 24 --target-sdk-version 34
 javac --release 8 -classpath "$AJ" -d build/cls $(find src build/gen -name '*.java')
 java -cp "$R8" com.android.tools.r8.D8 --min-api 24 --lib "$AJ" --output build/dex $(find build/cls -name '*.class')
 cp build/base.apk build/unsigned.apk && (cd build/dex && zip -q ../unsigned.apk classes.dex)
