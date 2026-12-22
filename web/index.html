@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>G-Lift</title>
-<meta name="claude:search" content="Application mobile de suivi de musculation : on lance une séance depuis son programme, on coche chaque série avec la charge et les répétitions, un minuteur de repos se lance et une charge est suggérée pour la prochaine fois. Elle suit aussi les records, le 1RM estimé, les repas avec estimation des macros par Claude à partir d'un texte ou d'une photo, l'eau bue dans la journée verre par verre, des séances de Pilates Reformer avec les ressorts et les répétitions de chaque exercice, et les mesures corporelles en courbes. Genre carnet d'entraînement, comme Strong ou Hevy.">
+<meta name="claude:search" content="Application mobile de suivi de musculation : on lance une séance depuis son programme, on coche chaque série avec la charge et les répétitions, un minuteur de repos se lance et une charge est suggérée pour la prochaine fois. Elle suit aussi les records, le 1RM estimé, les repas avec estimation des macros par Claude à partir d'un texte ou d'une photo, l'eau bue dans la journée verre par verre, des séances de Pilates Reformer avec les ressorts et les répétitions de chaque exercice, les journées de snowboard relevées par la montre, et les mesures corporelles en courbes. Genre carnet d'entraînement, comme Strong ou Hevy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -167,10 +167,14 @@ const e1=(w,r)=>r<=1?w:w*(1+r/30);
 const clone=o=>JSON.parse(JSON.stringify(o));
 S.nutDate=today();S.det={};S.help={};S.keep={};try{S.focus=localStorage.getItem('glift-focus')!=='0'}catch(e){S.focus=true}
 const cfg=()=>S.settings||DEF;const kv=(id,d)=>S.keep[id]!=null?S.keep[id]:d;
-const isP=s=>s.kind==='pilates';const isH=s=>s.kind==='heat';
+const isP=s=>s.kind==='pilates';const isH=s=>s.kind==='heat';const isS=s=>s.kind==='snow';
+const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0);
+const sdone=()=>S.sessions.filter(s=>s.status==='done'&&isS(s)).sort(byDate);
+/* une journée de snow = une séance, même si la montre l'a enregistrée en plusieurs fois */
+const sdays=()=>sdone().filter((s,i,l)=>!i||l[i-1].date!==s.date);
 const hdone=()=>S.sessions.filter(s=>s.status==='done'&&isH(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
 const pdone=()=>S.sessions.filter(s=>s.status==='done'&&isP(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
-const done=()=>S.sessions.filter(s=>s.status==='done'&&!isP(s)&&!isH(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
+const done=()=>S.sessions.filter(s=>s.status==='done'&&!isP(s)&&!isH(s)&&!isS(s)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.end||0)-(b.end||0));
 const active=()=>S.sessions.find(s=>s.id===S.activeId);
 let toastT;function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',2600)}
 function setSync(k,e){const el=$('sync');el.hidden=k==='ok';if(k==='ok'){el.textContent='Sauvegardé';el.style.color=''}else if(k==='ro'){el.textContent='Lecture seule';el.style.color='var(--acc)';if(!S.roWarned){S.roWarned=1;toast('Tu n\'as pas le droit d\'enregistrer : demande au propriétaire un accès Éditeur.')}}else if(k==='off'){el.textContent='Sauvegarde indisponible';el.style.color='var(--acc)'}else{el.textContent='Pas sauvegardé · nouvel essai…';el.style.color='var(--acc)';if(e)console.warn(e)}}
@@ -204,7 +208,7 @@ function exStats(name){const md=exMode(name);return done().map(s=>{const x=s.ex.
 const setTxt=(t,side,md)=>{const w=num(t.w),r=num(t.r);const rr=(r!=null?fk(r):'?')+(md==='time'?' s':' reps');return w?fk(w)+(side?' kg/côté':' kg')+' × '+rr:rr};
 const bestTxt=st=>st.md==='w'?'1RM estimé '+fk(st.best)+' kg':st.md==='time'?'meilleur temps '+fk(st.best)+' s':'meilleure série '+fk(st.best)+' reps';
 const evol=e=>e.time?0:e.sets.reduce((m,t)=>m+(num(t.w)||0)*(num(t.r)||0),0)*(e.side?2:1);
-function allNames(){const n=new Set();cfg().program.forEach(d=>d.ex.forEach(e=>n.add(e.name)));S.sessions.forEach(s=>{if(!isP(s)&&!isH(s))s.ex.forEach(e=>n.add(e.name))});return[...n].sort((a,b)=>a.localeCompare(b,'fr'))}
+function allNames(){const n=new Set();cfg().program.forEach(d=>d.ex.forEach(e=>n.add(e.name)));S.sessions.forEach(s=>{if(!isP(s)&&!isH(s)&&!isS(s))s.ex.forEach(e=>n.add(e.name))});return[...n].sort((a,b)=>a.localeCompare(b,'fr'))}
 /* records : une série bat le meilleur score passé (1RM estimé, reps ou secondes) ou, avec charge, la meilleure charge déjà faite pour au moins ce nombre de reps */
 const xsets=(ss,name)=>ss.flatMap(s=>s.ex.filter(e=>e.name===name).flatMap(e=>e.sets)).map(t=>({w:num(t.w)||0,r:num(t.r)||0})).filter(t=>t.r>0);
 function isRecS(name,sid){const d=done(),k=d.findIndex(s=>s.id===sid);if(k<0)return false;const past=xsets(d.slice(0,k),name),cur=xsets([d[k]],name);if(!past.length||!cur.length)return false;
@@ -214,25 +218,25 @@ const RB=[1,3,5,8,10,12,15];
 function repBests(name){const all=xsets(done(),name).filter(t=>t.w>0);return RB.map(R=>{const p=all.filter(t=>t.r>=R);return p.length?[R,Math.max(...p.map(t=>t.w))]:null}).filter(Boolean)}
 function repBox(name,side){const b=repBests(name);if(!b.length)return '';
  return '<div class="mut" style="margin:2px 0 6px">Meilleure charge par nombre de reps'+(side?' (par côté)':'')+'</div><div class="rbx">'+b.map(([R,w])=>'<div><div class="l">'+R+(R>1?' reps':' rep')+'</div><div class="v">'+fk(w)+' <small>kg</small></div></div>').join('')+'</div>'}
-/* régularité : objectif de séances par semaine (muscu + Pilates) et semaines d'affilée où il est atteint */
+/* régularité : objectif de séances par semaine (muscu + Pilates + snowboard) et semaines d'affilée où il est atteint */
 const WG=()=>num(cfg().weekGoal)||4;
 const monOf=ds=>addDays(ds,-((pd(ds).getDay()+6)%7));
-function streak(){const g=WG(),cnt={};done().concat(pdone()).forEach(s=>{const m=monOf(s.date);cnt[m]=(cnt[m]||0)+1});
+function streak(){const g=WG(),cnt={};done().concat(pdone(),sdays()).forEach(s=>{const m=monOf(s.date);cnt[m]=(cnt[m]||0)+1});
  let m=monOf(today()),n=0;if((cnt[m]||0)<g)m=addDays(m,-7);while((cnt[m]||0)>=g){n++;m=addDays(m,-7)}return n}
-const CALC=['#25e2ff','#ff9a3d','#36f5a6','#ffd23d','#4aa3ff','#ff5e7e'];
-function calCol(s){if(isP(s))return '#b65cff';const ds=cfg().program.filter(p=>!p.rappel),key=s.baseId||s.dayId;const k=ds.findIndex(p=>p.id===key||(!s.baseId&&p.name===s.day));return k>=0?CALC[k%CALC.length]:'#8a7a9e'}
+const SNOWC='#f4f7ff';const CALC=['#25e2ff','#ff9a3d','#36f5a6','#ffd23d','#4aa3ff','#ff5e7e'];
+function calCol(s){if(isP(s))return '#b65cff';if(isS(s))return SNOWC;const ds=cfg().program.filter(p=>!p.rappel),key=s.baseId||s.dayId;const k=ds.findIndex(p=>p.id===key||(!s.baseId&&p.name===s.day));return k>=0?CALC[k%CALC.length]:'#8a7a9e'}
 function vCal(){const g=WG(),n=streak(),wk=weekCount(),cm=today().slice(0,7),m=/^\d{4}-\d{2}$/.test(S.calM||'')?S.calM:cm,td=today();
  const f=pd(m+'-01'),nd=new Date(f.getFullYear(),f.getMonth()+1,0).getDate(),off=(f.getDay()+6)%7;
- const by={};done().concat(pdone()).forEach(s=>{if(String(s.date).slice(0,7)===m)(by[s.date]=by[s.date]||[]).push(s)});
+ const by={};done().concat(pdone(),sdays()).forEach(s=>{if(String(s.date).slice(0,7)===m)(by[s.date]=by[s.date]||[]).push(s)});
  let cells=['L','M','M','J','V','S','D'].map(x=>'<div class="ch">'+x+'</div>').join('')+'<div></div>'.repeat(off);
  for(let k=1;k<=nd;k++){const ds=m+'-'+pad(k),ss=(by[ds]||[]).sort((a,b)=>(a.end||0)-(b.end||0));
   cells+='<div class="cd'+(ds===td?' td':'')+'"'+(ss.length?' title="'+esc(ss.map(s=>s.day||'Séance').join(', '))+'"':'')+'><span>'+k+'</span><i>'+ss.map(s=>'<b style="background:'+calCol(s)+'"></b>').join('')+'</i></div>'}
- const leg=cfg().program.filter(p=>!p.rappel).map((p,k)=>[CALC[k%CALC.length],short(p.name)]).concat([['#b65cff','Pilates'],['#8a7a9e','Séance libre']]);
+ const leg=cfg().program.filter(p=>!p.rappel).map((p,k)=>[CALC[k%CALC.length],short(p.name)]).concat([['#b65cff','Pilates']].concat(sdone().length?[[SNOWC,'Snowboard']]:[],[['#8a7a9e','Séance libre']]));
  const ttl=f.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
  return '<div class="card"><h3>Régularité</h3><div class="grid2" style="margin:6px 0 10px"><div><div class="mut">Semaines d\'affilée à '+g+(g>1?' séances':' séance')+' ou plus</div><div class="kv">'+n+'</div></div><div><div class="mut">Cette semaine</div><div class="kv">'+wk+'/'+g+'</div></div></div>'+
  '<div class="row calnav" style="align-items:center"><button class="ghost" data-act="calm" data-k="-1" aria-label="Mois précédent">‹</button><b style="flex:1;text-align:center">'+esc(ttl)+'</b><button class="ghost" data-act="calm" data-k="1" aria-label="Mois suivant"'+(m>=cm?' disabled':'')+'>›</button></div>'+
  '<div class="cal">'+cells+'</div><div class="cleg">'+leg.map(([c,l])=>'<span><b style="background:'+c+'"></b>'+esc(l)+'</span>').join('')+'</div></div>'}
-function weekCount(){const d=new Date();const wd=(d.getDay()+6)%7;const mon=addDays(today(),-wd);return done().filter(s=>s.date>=mon).length+pdone().filter(s=>s.date>=mon).length}
+function weekCount(){const d=new Date();const wd=(d.getDay()+6)%7;const mon=addDays(today(),-wd);return done().filter(s=>s.date>=mon).length+pdone().filter(s=>s.date>=mon).length+sdays().filter(s=>s.date>=mon).length}
 function waterOf(date){const w=S.water.find(x=>x.date===date);return w?num(w.ml)||0:0}
 const waterGoal=()=>num((cfg().goals||{}).water)||3000;
 const litres=ml=>String(Math.round(ml/50)/20).replace('.',',');
@@ -313,6 +317,31 @@ function heatCard(){const t=S.heatT||'sauna',mn=num(kv('hmin',''));const L=hdone
  '<div class="mut" id="hest" style="margin-top:6px">'+heatEst(t,mn)+'</div></div>'}
 function hHeat(s){const op=S.open===s.id;return '<div style="display:block"><div class="row" data-act="hopen" data-id="'+esc(s.id)+'" style="cursor:pointer"><div style="flex:1"><b>'+esc(fdate(s.date))+'</b> · '+esc(s.day)+'<div class="mut">'+s.min+' min · environ '+s.kcal+' kcal dépensées</div></div><span class="mut">'+(op?'▲':'▼')+'</span></div>'+
  (op?'<div class="row" style="margin-top:10px"><label class="f" style="flex:1">Date<input type="date" data-hdate="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+(S.ask==='h'+s.id?'<button class="pri sm" data-act="hdel" data-id="'+esc(s.id)+'">Confirmer</button>':'<button class="ghost sm" data-act="askh" data-id="'+esc(s.id)+'">Supprimer</button>')+'</div>':'')+'</div>'}
+/* ---------- snowboard ----------
+   Les chiffres viennent de la montre (capture Samsung Health ou saisie), rien n'est estimé. Enregistré dans sessions avec kind:'snow'
+   et watch:{min,kcal,bpm,bpmMax,km,vmax}. Chaque journée compte dans les séances de la semaine, hors stats muscu. */
+const hmTxt=m=>{m=Math.round(m);const h=Math.floor(m/60);return h?h+' h'+(m%60?' '+pad(m%60):''):m+' min'};
+const snowLine=x=>{const w=x.watch||{},p=[];if(w.min)p.push(hmTxt(w.min));if(w.kcal)p.push(Math.round(w.kcal).toLocaleString('fr-FR')+' kcal');if(w.km)p.push(fk(w.km)+' km');if(w.bpm)p.push(Math.round(w.bpm)+' bpm moyen');if(w.vmax)p.push('max '+fk(w.vmax)+' km/h');return p.join(' · ')};
+const SNF=[['kcal','Calories (kcal)'],['km','Distance (km)'],['bpm','BPM moyen'],['bpmMax','BPM max'],['vmax','Vitesse max (km/h)']];
+function snowCard(){const busy=S.shot==='snow',f=(k,l)=>'<label class="f">'+l+'<input id="sn_'+k+'" data-keep inputmode="decimal" value="'+esc(kv('sn_'+k,''))+'"></label>';
+ const wk=sdone().filter(x=>ago(x.date)<=6),nd=new Set(wk.map(x=>x.date)).size,sum=k=>wk.reduce((q,x)=>q+(num((x.watch||{})[k])||0),0);
+ return '<div class="card"><h3>Snowboard</h3><div class="mut">Importe la capture de ta montre ou recopie ses chiffres. Chaque journée compte dans tes séances de la semaine.'+(nd?'<br>7 derniers jours : '+nd+' journée'+(nd>1?'s':'')+', '+esc(snowLine({watch:{min:sum('min'),kcal:sum('kcal'),km:sum('km')}}))+'.':'')+'</div>'+
+ '<label class="btn" style="display:inline-flex;align-items:center;margin-top:10px">'+(busy?'Lecture de la capture…':'Importer une capture')+'<input type="file" accept="image/*" id="snshot" hidden'+(busy?' disabled':'')+'></label>'+
+ '<div class="grid2" style="margin-top:10px"><label class="f">Date<input type="date" id="sn_date" data-keep max="'+today()+'" value="'+esc(kv('sn_date',today()))+'"></label><div class="grid2">'+f('h','Heures')+f('m','Minutes')+'</div>'+SNF.map(([k,l])=>f(k,l)).join('')+
+ '<button class="pri" data-act="snowsave" style="align-self:end"'+(busy?' disabled':'')+'>Enregistrer</button></div></div>'}
+function snowSave(){const g=k=>num(kv('sn_'+k,'')),mn=Math.round((g('h')||0)*60+(g('m')||0)),d=kv('sn_date','')||today();
+ if(!(mn>0&&mn<=900))return toast('Indique ton temps de ride, en heures et minutes.');if(d>today())return toast('Cette date est dans le futur.');
+ const w={min:mn};SNF.forEach(([k])=>{const v=g(k);if(v!=null&&v>0)w[k]=v});
+ const s={id:uid(),date:d,kind:'snow',day:'Snowboard',status:'done',watch:w,end:Date.now(),ex:[]};S.sessions.push(s);save('sessions',s.id,s);
+ Object.keys(S.keep).forEach(k=>{if(k.startsWith('sn_'))delete S.keep[k]});render();toast('Snowboard : '+snowLine(s))}
+async function snowShot(file){S.shot='snow';render();let n=0;
+ try{const v=await readShot(file,shotPrompt({kind:'snow'}));const put=(k,x)=>{S.keep['sn_'+k]=String(x).replace('.',',');n++};
+  const mn=num(v.min);if(mn>0){put('h',Math.floor(Math.round(mn)/60));S.keep.sn_m=String(Math.round(mn)%60)}
+  SNF.forEach(([k])=>{const z=num(v[k]);if(z!=null)put(k,z)});if(/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')&&v.date<=today()&&ago(v.date)<=30)S.keep.sn_date=v.date;
+  toast(n?n+' valeur'+(n>1?'s':'')+' lue'+(n>1?'s':'')+' : vérifie puis Enregistrer':'Aucune valeur trouvée sur la capture')}catch(e){shotErr(e)}
+ S.shot=null;render()}
+function hSnow(s){const op=S.open===s.id;return '<div style="display:block"><div class="row" data-act="hopen" data-id="'+esc(s.id)+'" style="cursor:pointer"><div style="flex:1"><b>'+esc(fdate(s.date))+'</b> · Snowboard<div class="mut">'+esc(snowLine(s))+'</div></div><span class="mut">'+(op?'▲':'▼')+'</span></div>'+
+ (op?'<div style="margin-top:8px">'+watchBlock(s)+'<div class="row" style="margin-top:10px"><label class="f" style="flex:1">Date<input type="date" data-hdate="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+(S.ask==='h'+s.id?'<button class="pri sm" data-act="hdel" data-id="'+esc(s.id)+'">Confirmer</button>':'<button class="ghost sm" data-act="askh" data-id="'+esc(s.id)+'">Supprimer</button>')+'</div></div>':'')+'</div>'}
 /* ---------- pilates reformer ---------- */
 const PEX=['Footwork','Hundred','Short spine','Long stretch','Down stretch','Up stretch','Elephant','Knee stretches','Rowing','Feet in straps','Frog','Leg circles','Bridging','Stomach massage','Running','Side splits','Mermaid','Teaser','Arm series','Chest expansion','Long box · pulling straps','Short box · round back'];
 const SPR=[['r','rouge','#e0322b'],['b','bleu','#2f7de1'],['j','jaune','#f2c230'],['v','vert','#2fa84f']];
@@ -379,7 +408,7 @@ function coachData(){const d=done().filter(x=>ago(x.date)<=14);const c=cfg(),g=c
  const ses=d.map(x=>x.date+' '+x.day+(watchLine(x)?' ('+watchLine(x)+')':'')+' : '+x.ex.map(e=>{const st=exStats(e.name).find(q=>q.id===x.id);return e.name+' '+(st?setTxt(st.bs,e.side,st.md):'')+' ('+e.sets.length+' séries)'}).join(' ; ')).join('\n');
  const days=[...Array(7)].map((_,i)=>dayTot(addDays(today(),-i-1))).filter(x=>x.kcal>0);const av=k=>days.length?Math.round(days.reduce((a,x)=>a+x[k],0)/days.length):'?';
  const b=[...S.body].sort((x,y)=>x.date<y.date?-1:1).slice(-3).map(x=>x.date+' ('+srcOf(x)+') : '+BODY.filter(([k])=>num(x[k])!=null).map(([k,n,u])=>n+' '+fk(num(x[k]))+' '+u).join(', ')).join('\n');
- const pl=pdone().filter(x=>ago(x.date)<=14);return 'Programme : '+c.program.map(p=>p.rappel?'Rappel (refait la séance la plus ancienne)':short(p.name)+' ['+p.ex.map(e=>e.name).join(', ')+']').join(' / ')+'\nSéances des 14 derniers jours :\n'+(ses||'aucune')+(pl.length?'\nPilates Reformer en plus : '+pl.length+' séance'+(pl.length>1?'s':'')+' ('+pl.map(x=>x.date).join(', ')+')':'')+'\nNutrition, moyenne sur '+days.length+' jours notés : '+av('kcal')+' kcal, '+av('p')+' g protéines, '+av('c')+' g glucides, '+av('f')+' g lipides. Objectifs : '+(g.kcal||'?')+' kcal, '+(g.p||'?')+' g protéines.\nMesures récentes (les mesures Evolt et montre ne sont pas comparables entre elles) :\n'+(b||'aucune')}
+ const pl=pdone().filter(x=>ago(x.date)<=14),sn=sdone().filter(x=>ago(x.date)<=14);return 'Programme : '+c.program.map(p=>p.rappel?'Rappel (refait la séance la plus ancienne)':short(p.name)+' ['+p.ex.map(e=>e.name).join(', ')+']').join(' / ')+'\nSéances des 14 derniers jours :\n'+(ses||'aucune')+(pl.length?'\nPilates Reformer en plus : '+pl.length+' séance'+(pl.length>1?'s':'')+' ('+pl.map(x=>x.date).join(', ')+')':'')+(sn.length?'\nSnowboard en plus (mesuré par la montre) : '+sn.map(x=>x.date+' '+snowLine(x)).join(' ; '):'')+'\nNutrition, moyenne sur '+days.length+' jours notés : '+av('kcal')+' kcal, '+av('p')+' g protéines, '+av('c')+' g glucides, '+av('f')+' g lipides. Objectifs : '+(g.kcal||'?')+' kcal, '+(g.p||'?')+' g protéines.\nMesures récentes (les mesures Evolt et montre ne sont pas comparables entre elles) :\n'+(b||'aucune')}
 async function coach(){S.coachBusy=true;S.coachTxt='';render();
  try{const sm=await claude.use('sample');if(!sm)throw{code:'not_granted'};
   const prompt='Tu es un coach de musculation expérimenté et direct. L\'utilisateur est un homme qui fait une prise de masse sèche, '+WG()+' séances par semaine. Les charges "par côté" sont des charges par bras. Voici ses données :\n\n'+coachData()+'\n\nDonne tes conseils les plus utiles à partir de ces chiffres (progression, volume, récupération, nutrition). Français simple, tutoiement. Réponds avec 3 points maximum, 12 mots maximum par point, sans phrase d\'introduction. Une ligne par point, au format exact "- ok: texte" (ce qui va bien), "- alerte: texte" (à surveiller) ou "- action: texte" (quoi faire). Pas de chiffres inutiles, pas de gras, pas de conseil médical.';
@@ -397,7 +426,7 @@ function vTips(){const t=tips();const col={w:'var(--acc)',u:'var(--ok)',i:'var(-
   lines.length?aiList(lines.join('\n')):'')+'</div></div>'}
 function weekRecap(){const td=pd(today()),wd=(td.getDay()+6)%7;if(wd!==6&&wd!==0)return '';
  const mon=wd===6?addDays(today(),-6):addDays(today(),-7),sun=addDays(mon,6),pmon=addDays(mon,-7),psun=addDays(mon,-1);
- const npil=pdone().filter(x=>x.date>=mon&&x.date<=sun).length;const ses=done().filter(x=>x.date>=mon&&x.date<=sun),pses=done().filter(x=>x.date>=pmon&&x.date<=psun);
+ const npil=pdone().filter(x=>x.date>=mon&&x.date<=sun).length,nsn=sdays().filter(x=>x.date>=mon&&x.date<=sun).length;const ses=done().filter(x=>x.date>=mon&&x.date<=sun),pses=done().filter(x=>x.date>=pmon&&x.date<=psun);
  const vol=ses.reduce((q,x)=>q+svol(x),0),pvol=pses.reduce((q,x)=>q+svol(x),0);
  let rec=0;ses.forEach(x=>x.ex.forEach(e=>{if(isRecS(e.name,x.id))rec++}));
  const days=[...Array(7)].map((_,k)=>dayTot(addDays(mon,k))).filter((x,k)=>addDays(mon,k)<today()&&x.kcal>0);const g=cfg().goals||{};
@@ -405,7 +434,7 @@ function weekRecap(){const td=pd(today()),wd=(td.getDay()+6)%7;if(wd!==6&&wd!==0
  const ws=wSeries(),wa=wAvg(ws,sun),wp=wAvg(ws,psun),wdl=wa!=null&&wp!=null?Math.round((wa-wp)*10)/10:null;
  const cell=(v,l,sub)=>'<div><div class="v">'+v+'</div><div class="l">'+l+'</div>'+(sub?'<div class="l">'+sub+'</div>':'')+'</div>';
  return '<div class="card"><div class="row"><b style="flex:1;font-size:18px">Bilan de la semaine</b><span class="mut">'+esc(fdate(mon,{day:'numeric',month:'short'}))+' – '+esc(fdate(sun,{day:'numeric',month:'short'}))+'</span></div>'+
- '<div class="strip" style="padding:10px 0 2px">'+cell((ses.length+npil)+'/'+WG(),'séances',[npil?'dont '+npil+' Pilates':'',rec?rec+' record'+(rec>1?'s':''):''].filter(Boolean).join(' · '))+cell(tons(vol),'volume',pvol?pct((vol/pvol-1)*100):'')+
+ '<div class="strip" style="padding:10px 0 2px">'+cell((ses.length+npil+nsn)+'/'+WG(),'séances',[npil||nsn?'dont '+[npil?npil+' Pilates':'',nsn?nsn+' snow':''].filter(Boolean).join(' et '):'',rec?rec+' record'+(rec>1?'s':''):''].filter(Boolean).join(' · '))+cell(tons(vol),'volume',pvol?pct((vol/pvol-1)*100):'')+
  cell(ak!=null?ak.toLocaleString('fr-FR'):'–','kcal / jour',g.kcal&&ak!=null?(ak>=g.kcal*.95?'<span class="up">objectif ok</span>':'<span class="down">'+Math.round(ak-g.kcal)+'</span>'):'')+
  cell(ap!=null?ap+' g':'–','protéines / j',g.p&&ap!=null?(ap>=g.p*.95?'<span class="up">objectif ok</span>':'<span class="down">'+Math.round(ap-g.p)+' g</span>'):'')+'</div>'+
  (wa!=null?'<div class="mut" style="margin-top:8px;text-align:center">Poids moyen '+fk(wa)+' kg'+(wdl!=null?' ('+(wdl>=0?'+':'−')+fk(Math.abs(wdl))+' kg vs la semaine d\'avant)':'')+'</div>':'')+'</div>'}
@@ -439,7 +468,7 @@ function vSeance(){const a=active();if(a)return vActive(a);const c=cfg();
  return hero+'<h3 style="margin:18px 0 0">Ou choisis une autre séance</h3>'+
  c.program.map((p,i)=>{if(i===ni)return '';if(p.rappel)return vRappel(c,i,d);const last=lastOf(d,p);
   return '<div class="card day"><div style="flex:1"><h3>'+esc(p.name)+'</h3><div class="mut">'+(p.ex.length?p.ex.length+(p.ex.length>1?' exercices':' exercice'):'Aucun exercice pour l\'instant')+(last?' · faite le '+esc(fdate(last.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="start" data-i="'+i+'">Commencer</button></div>'}).join('')+
- (()=>{const lp=pdone().slice(-1)[0];return '<div class="card day"><div style="flex:1"><h3>Pilates Reformer</h3><div class="mut">Hors rotation : ressorts, reps et durée par exercice'+(lp?' · fait le '+esc(fdate(lp.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="pstart">Commencer</button></div>'})()+heatCard()+
+ (()=>{const lp=pdone().slice(-1)[0];return '<div class="card day"><div style="flex:1"><h3>Pilates Reformer</h3><div class="mut">Hors rotation : ressorts, reps et durée par exercice'+(lp?' · fait le '+esc(fdate(lp.date,{day:'numeric',month:'short'})):'')+'</div></div><button class="sm" data-act="pstart">Commencer</button></div>'})()+snowCard()+heatCard()+
  '<details class="card" data-k="reg"'+(S.det.reg||S.imp||S.exportTxt?' open':'')+'><summary>Réglages et sauvegarde</summary>'+c.program.map((p,i)=>p.rappel?'':'<div class="row" style="padding:6px 0"><span style="flex:1">'+esc(p.name)+'</span><button class="sm" data-act="edit" data-i="'+i+'">Modifier</button></div>').join('')+
  '<div class="row" style="margin-top:8px"><button class="sm" data-act="genmiss">Dessiner les images manquantes</button><button class="sm" data-act="addday">+ Ajouter un jour</button><button class="sm" data-act="start" data-i="-1">Séance libre</button></div>'+
  '<label class="f" style="margin-top:12px">Repos entre les séries (secondes)<input id="rest" inputmode="numeric" value="'+esc(c.rest||90)+'"></label>'+
@@ -455,13 +484,15 @@ function vEdit(p,i){return '<div class="card"><label class="f">Nom du jour<input
 const dl=()=>'<datalist id="exlist">'+allNames().map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>';
 
 const WF=[['kcal','Calories dépensées','kcal'],['bpm','BPM moyen','bpm'],['bpmMax','BPM max','bpm'],['min','Durée','min']];
+const wfOf=x=>isS(x)?WF.concat([['km','Distance','km'],['vmax','Vitesse max','km/h']]):WF;
 function watchBlock(x){const w=x.watch||{};const busy=S.shot==='w'+x.id;
  return '<div class="card"><h3>Données de la montre</h3>'+
  '<label class="btn" style="display:inline-flex;align-items:center;margin-bottom:10px">'+(busy?'Lecture de la capture…':'Importer une capture')+'<input type="file" accept="image/*" data-wshot="'+esc(x.id)+'" hidden'+(busy?' disabled':'')+'></label>'+
- '<div class="grid2">'+WF.map(([k,n,u])=>'<label class="f">'+n+' ('+u+')<input inputmode="numeric" data-wk="'+k+'" data-sid="'+esc(x.id)+'" value="'+esc(w[k]!=null?w[k]:'')+'"></label>').join('')+'</div></div>'}
+ '<div class="grid2">'+wfOf(x).map(([k,n,u])=>'<label class="f">'+n+' ('+u+')<input inputmode="decimal" data-wk="'+k+'" data-sid="'+esc(x.id)+'" value="'+esc(w[k]!=null?w[k]:'')+'"></label>').join('')+'</div></div>'}
 const watchLine=x=>{const w=x.watch||{};const p=[];if(w.kcal)p.push(Math.round(w.kcal)+' kcal dépensées');if(w.bpm)p.push(Math.round(w.bpm)+' bpm moyen');if(w.min)p.push(Math.round(w.min)+' min');return p.join(' · ')};
 async function readShot(file,prompt){const sm=await claude.use('sample');if(!sm)throw{code:'not_granted'};const lim=await sm.limits();if(!(lim&&lim.images))throw{message:'la lecture d\'images n\'est pas disponible ici'};
  const img=await shrink(file);let v=sm.json?await sm.json(prompt,{images:[img],modelTier:'default'}):null;if(!v){const r=await sm(prompt,{images:[img]});v=JSON.parse(String(r.text).replace(/^[^{]*/,'').replace(/[^}]*$/,''))}return v||{}}
+const shotPrompt=x=>'Capture d\'écran Samsung Health (ou montre Galaxy) d\'une séance de '+(x&&isS(x)?'snowboard':'sport')+'. Extrais les valeurs affichées. Réponds UNIQUEMENT en JSON : {"kcal":calories dépensées ou null,"bpm":fréquence cardiaque moyenne ou null,"bpmMax":fréquence cardiaque max ou null,"min":durée totale en minutes ou null'+(x&&isS(x)?',"km":distance en km ou null,"vmax":vitesse maximale en km/h ou null,"date":"AAAA-MM-JJ" si une date complète avec l\'année est visible sinon null':'')+'}.';
 const shotErr=e=>toast(e&&e.code==='not_granted'?'Lecture refusée ou indisponible : remplis à la main.':e&&e.code==='rate_limited'?'Trop de demandes, réessaie dans une minute.':'Lecture impossible : '+((e&&e.message)||'erreur'));
 const hT={};function saveSess(x){if(x.id===S.activeId)return saveSoon(x);clearTimeout(hT[x.id]);hT[x.id]=setTimeout(()=>{if(S.sessions.includes(x))save('sessions',x.id,x)},500)}
 const imgOf=n=>{const m=(cfg().img||{})[n];return m?'/_blob/'+m:null};
@@ -540,8 +571,8 @@ function vGlobal(){const g=gStats();
  '<div class="list" style="margin-top:8px">'+g.cats.map(c=>'<div><span style="flex:1">'+esc(c.name)+'</span>'+(c.v!=null?'<span class="kv" style="font-size:20px">'+pct(c.v)+'</span>':'<span class="mut">pas encore assez de séances</span>')+'</div>').join('')+
  '<div><span style="flex:1">Volume des 7 derniers jours<div class="mut">'+Math.round(g.v1).toLocaleString('fr-FR')+' kg soulevés</div></span>'+(g.v0?'<span class="kv" style="font-size:20px">'+pct((g.v1/g.v0-1)*100)+'</span>':'<span class="mut">vs 7 jours d\'avant : –</span>')+'</div></div>'+
  (g.idx.length>1?'<div class="fig" data-chart="glob" style="min-height:180px;margin-top:8px"><svg></svg></div><div class="mut">Indice de force (100 = ta première séance)</div>':'')+'</div>'}
-function vHist(){const d=done().concat(pdone(),hdone()).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.end||0)-(a.end||0));if(!d.length)return '';
- return '<h2 style="margin-top:18px">Historique</h2><div class="card list">'+d.map(s=>{if(isP(s))return hPil(s);if(isH(s))return hHeat(s);const n=s.ex.reduce((k,e)=>k+e.sets.length,0);const vol=svol(s);
+function vHist(){const d=done().concat(pdone(),hdone(),sdone()).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.end||0)-(a.end||0));if(!d.length)return '';
+ return '<h2 style="margin-top:18px">Historique</h2><div class="card list">'+d.map(s=>{if(isP(s))return hPil(s);if(isH(s))return hHeat(s);if(isS(s))return hSnow(s);const n=s.ex.reduce((k,e)=>k+e.sets.length,0);const vol=svol(s);
   const op=S.open===s.id;return '<div style="display:block"><div class="row" data-act="hopen" data-id="'+esc(s.id)+'" style="cursor:pointer"><div style="flex:1"><b>'+esc(fdate(s.date))+'</b> · '+esc(s.day)+'<div class="mut">'+(watchLine(s)?esc(watchLine(s))+'<br>':'')+s.ex.length+(s.ex.length>1?' exercices · ':' exercice · ')+n+(n>1?' séries · ':' série · ')+Math.round(vol).toLocaleString('fr-FR')+' kg soulevés</div></div><span class="mut">'+(op?'▲':'▼')+'</span></div>'+
   (op?'<div style="margin-top:8px">'+(feelLine(s)?'<div class="mut" style="margin-bottom:6px">'+esc(feelLine(s))+'</div>':'')+s.ex.map(e=>'<div class="mut"><b style="color:var(--ink)">'+esc(e.name)+'</b> : '+groups(e.sets,e.side,e.time).map(esc).join(' · ')+'</div>').join('')+
    watchBlock(s)+'<div class="row" style="margin-top:10px"><label class="f" style="flex:1">Date<input type="date" data-hdate="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+(S.ask==='h'+s.id?'<button class="pri sm" data-act="hdel" data-id="'+esc(s.id)+'">Confirmer</button>':'<button class="ghost sm" data-act="askh" data-id="'+esc(s.id)+'">Supprimer</button>')+'</div></div>':'')+'</div>'}).join('')+'</div>'}
@@ -749,6 +780,7 @@ document.addEventListener('click',ev=>{const fg=ev.target.closest('.fig');if(fg)
  cancel:()=>{clearTimeout(sT);S.sessions=S.sessions.filter(s=>s.id!==a.id);save('sessions',a.id,DEL);S.activeId=null;S.ask=null;stopTimer();render()},
  't-':()=>{if(S.timer){S.timer.end-=15000;tick();if(S.timer)nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},'t+':()=>{if(S.timer){S.timer.end+=15000;S.timer.dur+=15;tick();nat('scheduleRest',Math.max(1,Math.round((S.timer.end-Date.now())/1000)))}},tstop:()=>stopTimer(),
  hopen:()=>{S.open=S.open===id?null:id;S.ask=null;render()},askh:()=>{S.ask='h'+id;render()},
+ snowsave:()=>snowSave(),
  heattype:()=>{S.heatT=b.dataset.k;render()},
  heatsave:()=>{const t=S.heatT||'sauna',mn=Math.round(num($('hmin').value)||0);if(!(mn>0&&mn<=240))return toast('Indique la durée en minutes.');const k=heatK(t,mn);
   const s={id:uid(),date:today(),kind:'heat',heat:t,day:HEAT[t][0],status:'done',min:mn,kcal:k,end:Date.now(),ex:[]};S.sessions.push(s);save('sessions',s.id,s);delete S.keep.hmin;render();toast(HEAT[t][0]+' : '+mn+' min, environ '+k+' kcal')},
@@ -811,9 +843,10 @@ document.addEventListener('change',async ev=>{const t=ev.target,a=active();
    const nm=String(v.name||'').trim();if(nm){delete S.keep.exnew;S.exGuess={name:nm,muscles:String(v.muscles||''),side:v.side===true}}else toast('Machine non reconnue : tape le nom.')}catch(e){shotErr(e)}
   S.shot=null;render();const el=$('exnew');if(el&&S.exGuess)el.scrollIntoView({block:'center'})}
  else if(t.dataset.wshot&&t.files&&t.files[0]){const id=t.dataset.wshot;S.shot='w'+id;render();
-  try{const v=await readShot(t.files[0],'Capture d\'écran Samsung Health (ou montre Galaxy) d\'une séance de sport. Extrais les valeurs affichées. Réponds UNIQUEMENT en JSON : {"kcal":calories dépensées ou null,"bpm":fréquence cardiaque moyenne ou null,"bpmMax":fréquence cardiaque max ou null,"min":durée totale en minutes ou null}.');
-   const x=S.sessions.find(q=>q.id===id);if(x){x.watch=Object.assign({},x.watch);let n=0;WF.forEach(([k])=>{const z=num(v[k]);if(z!=null){x.watch[k]=z;n++}});saveSess(x);toast(n?n+' valeur'+(n>1?'s':'')+' lue'+(n>1?'s':'')+' : vérifie-les':'Aucune valeur trouvée sur la capture')}}catch(e){shotErr(e)}
+  try{const v=await readShot(t.files[0],shotPrompt(S.sessions.find(q=>q.id===id)));
+   const x=S.sessions.find(q=>q.id===id);if(x){x.watch=Object.assign({},x.watch);let n=0;wfOf(x).forEach(([k])=>{const z=num(v[k]);if(z!=null){x.watch[k]=z;n++}});saveSess(x);toast(n?n+' valeur'+(n>1?'s':'')+' lue'+(n>1?'s':'')+' : vérifie-les':'Aucune valeur trouvée sur la capture')}}catch(e){shotErr(e)}
   S.shot=null;render()}
+ else if(t.id==='snshot'&&t.files&&t.files[0])snowShot(t.files[0]);
  else if(t.id==='bshot'&&t.files&&t.files[0]){S.shot='body';render();
   try{const v=await readShot(t.files[0],'Capture d\'écran Samsung Health / montre Galaxy d\'une analyse de composition corporelle (ou d\'une balance). Extrais les valeurs affichées. Réponds UNIQUEMENT en JSON : {"weight":poids en kg ou null,"muscle":muscle squelettique en kg ou null,"fatKg":masse grasse en kg ou null,"fatPct":graisse corporelle en % ou null,"water":eau corporelle en kg ou litres ou null,"bmr":métabolisme de base en kcal ou null,"date":"AAAA-MM-JJ" si une date est visible sinon null}.');
    S.shot=null;render();let n=0;BODY.forEach(([k])=>{const z=num(v[k]);if(z!=null){const el=$('b_'+k);if(el){el.value=S.keep['b_'+k]=String(z).replace('.',',');n++}}});if(v.date&&/^\d{4}-\d{2}-\d{2}$/.test(v.date))$('b_date').value=S.keep.b_date=v.date;

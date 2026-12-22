@@ -1,6 +1,6 @@
 # G-Lift
 
-Carnet de musculation perso : séances en mode focus, charges reprises de la dernière fois, récap de fin de séance, progression (1RM estimé, records), nutrition avec estimation des macros par photo, compteur d'eau, séances de Pilates Reformer (ressorts, reps, durée), suivi corporel (analyse, FFMI), conseils et bilan de la semaine.
+Carnet de musculation perso : séances en mode focus, charges reprises de la dernière fois, récap de fin de séance, progression (1RM estimé, records), nutrition avec estimation des macros par photo, compteur d'eau, séances de Pilates Reformer (ressorts, reps, durée), journées de snowboard (chiffres de la montre), suivi corporel (analyse, FFMI), conseils et bilan de la semaine.
 
 ## Structure
 
